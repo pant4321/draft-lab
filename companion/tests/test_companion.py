@@ -61,6 +61,16 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(value["allies"][0]["id"], 222)
         self.assertIsNone(value["playerChampion"])
 
+    def test_custom_game_local_hover_without_pick_action_waits_for_finalization(self):
+        raw = example_session()
+        raw["isCustomGame"] = True
+        raw["actions"][0].pop(0)
+        raw["timer"] = {"phase": "BAN_PICK"}
+        self.assertIsNone(normalize_session(raw)["playerChampion"])
+
+        raw["timer"]["phase"] = "FINALIZATION"
+        self.assertEqual(normalize_session(raw)["playerChampion"], 35)
+
     def test_match_roles_use_the_local_players_team_and_exclude_identities(self):
         players = example_match_players()
         value = normalize_match(players, "PRIVATE#Shaco")

@@ -32,7 +32,7 @@ export function App({ connect }: { connect: CompanionConnector | null }) {
     null,
   );
   const lab = useDraftLab(pairedConnect ?? connect, pairedConnect !== null);
-  const { state, selected, manual, blind, lockedChampion, liveChampion, livePickKey, clientPreview } = lab;
+  const { state, selected, manual, blind, lockedChampion, liveChampion, clientPreview } = lab;
   const [search, setSearch] = useState('');
   const [picker, setPicker] = useState<{
     target: PickerTarget | null;
@@ -43,12 +43,15 @@ export function App({ connect }: { connect: CompanionConnector | null }) {
     openings: 0,
   });
   const [settings, setSettings] = useState(false);
-  const [previewBuildOpen, setPreviewBuildOpen] = useState(false);
-  const [dismissedBuild, setDismissedBuild] = useState<string | null>(null);
-  const { champSelect, connected, canApplyRunes, canApplyLoadout } = lab.companionState;
-  const lockedBuildKey = lockedChampion ? livePickKey : null;
+  const [openBuildKey, setOpenBuildKey] = useState<string | null>(null);
+  const autoOpenedDraft = useRef<string | null>(null);
+  const { champSelect, connected, paused, canApplyRunes, canApplyLoadout } = lab.companionState;
   const buildChampion = liveChampion ??
     (selected === null ? undefined : state.roster.get(selected));
+  const buildKey = connected && buildChampion
+    ? JSON.stringify([champSelect?.sessionId ?? state.clientSession, buildChampion.id])
+    : null;
+  const lockedDraft = connected && !paused && lockedChampion ? champSelect?.sessionId ?? null : null;
   const buildRole = clientPreview && clientPreview.id === buildChampion?.id
     ? champSelect?.role ?? ROLES.reduce(
         (best, role) => (clientPreview.roles[role]?.games ?? 0) > (clientPreview.roles[best]?.games ?? 0) ? role : best,
@@ -61,6 +64,15 @@ export function App({ connect }: { connect: CompanionConnector | null }) {
   const reconnectAttempt = useRef<AbortController | null>(null);
   const spread = useSpread(blind, state.roster, state.draft.role);
   const drag = useBoardDrag(lab, spread.hide);
+
+  useEffect(() => {
+    if (buildKey && lockedDraft && lockedDraft !== autoOpenedDraft.current) {
+      autoOpenedDraft.current = lockedDraft;
+      setOpenBuildKey(buildKey);
+      return;
+    }
+    setOpenBuildKey((current) => current === buildKey ? current : null);
+  }, [buildKey, lockedDraft]);
 
   useEffect(() => {
     if (connect || pairedConnect) return;
@@ -128,7 +140,7 @@ export function App({ connect }: { connect: CompanionConnector | null }) {
             lab={lab}
             side="allies"
             openPicker={openPicker}
-            openBuild={connected ? () => setPreviewBuildOpen(true) : undefined}
+            openBuild={buildKey ? () => setOpenBuildKey(buildKey) : undefined}
             ownChampion={buildChampion}
             ownLocked={Boolean(lockedChampion)}
             drag={drag}
@@ -195,9 +207,9 @@ export function App({ connect }: { connect: CompanionConnector | null }) {
       />
       {spread.popup}
       <FloatingSlot preview={drag.preview} roster={state.roster} />
-      {connected && buildChampion && (
+      {buildKey && buildChampion && (
         <ChampionBuild
-          key={JSON.stringify([champSelect?.sessionId ?? state.clientSession, buildChampion.id])}
+          key={buildKey}
           champion={buildChampion}
           role={buildRole}
           rank={lab.catalog?.rank}
@@ -215,11 +227,8 @@ export function App({ connect }: { connect: CompanionConnector | null }) {
             const champion = id === null ? undefined : state.roster.get(id);
             return champion ? [{ id: champion.id, key: champion.key, name: champion.name, role }] : [];
           })}
-          open={previewBuildOpen || (lockedBuildKey !== null && lockedBuildKey !== dismissedBuild)}
-          close={() => {
-            setPreviewBuildOpen(false);
-            setDismissedBuild(lockedBuildKey);
-          }}
+          open={openBuildKey === buildKey}
+          close={() => setOpenBuildKey(null)}
         />
       )}
     </>

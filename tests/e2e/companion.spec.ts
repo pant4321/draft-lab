@@ -77,9 +77,9 @@ for (const pauseBeforeUpdate of [false, true]) {
       await page.getByText(/^League · /).click();
       await page.getByRole('button', { name: 'Resume live sync' }).click();
     }
-    await page.getByRole('button', { name: 'Close build' }).click();
     await expect(top).toContainText('Lee Sin');
     await expect(jungle).toContainText('Renekton');
+    await expect(page.getByRole('dialog', { name: 'Shaco build' })).toBeHidden();
   });
 }
 
@@ -469,7 +469,7 @@ test('builds apply runes and spells together in champion select and remember the
         json: {
           bridgeProtocol: 1, revision, status,
           message: 'Test connection', reconnectKey, temporaryRunes: true, loadoutImport: true,
-          champSelect: status === 'connected' ? null : { sessionId, championId: hovered, flashPosition },
+          champSelect: status === 'connected' ? null : { sessionId, championId: hovered, locked, flashPosition },
           snapshot: status === 'champ_select' ? {
             sessionId, playerChampion: locked ? 103 : null,
             playerRole: 'middle', allies: [], enemies, bans: [],
@@ -554,6 +554,7 @@ test('builds apply runes and spells together in champion select and remember the
   await expect(slot.locator('img')).toHaveAttribute('src', /\/Ahri\.png$/);
   await expect(ahri).toHaveAttribute('aria-pressed', 'true');
   await expect(ahri).toBeInViewport({ ratio: 0.9 });
+  await expect(build).toBeHidden();
 
   hovered = null;
   revision++;
@@ -573,7 +574,7 @@ test('builds apply runes and spells together in champion select and remember the
   status = 'connected';
   revision++;
   await expect(view).toBeHidden();
-  await page.getByRole('button', { name: /^Inspect / }).first().click();
+  await page.getByRole('button', { name: /^Inspect Zed,/ }).click();
   await expect(view).toBeVisible();
   await view.click();
   const preview = page.getByRole('dialog', { name: /build$/i });
@@ -583,9 +584,15 @@ test('builds apply runes and spells together in champion select and remember the
   status = 'unsupported_draft';
   flashPosition = 'right';
   revision++;
+  await expect(connection).toContainText('Unsupported');
+  await expect(preview).toBeHidden();
+  await view.click();
   await expect(preview.getByRole('button', { name: 'Apply runes and spells' })).toBeVisible();
   hovered = 103;
   revision++;
+  await expect(reopen).toBeVisible();
+  await expect(preview).toBeHidden();
+  await reopen.click();
   await expect(build.getByRole('heading', { name: 'Runes' })).toBeVisible();
   await expect.poll(() => buildRequests.at(-1)).toMatchObject({ id: '103', role: 'middle' });
   const applyLoadout = build.getByRole('button', { name: 'Apply runes and spells', exact: true });

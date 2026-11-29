@@ -300,13 +300,15 @@ export function useDraftLab(
       dispatch({ type: 'select', id: rankedSelection });
   }, [ranking, pending, rankedSelection, state.selected]);
 
-  const lockedChampion = state.clientOwnChampion !== null &&
-    (!champSelect || champSelect.sessionId === state.clientSession)
-    ? roster.get(state.clientOwnChampion)
-    : undefined;
   const clientPreview = champSelect?.championId != null
     ? roster.get(champSelect.championId)
     : undefined;
+  const snapshotChampion = state.clientOwnChampion !== null &&
+    (!champSelect || champSelect.sessionId === state.clientSession)
+    ? roster.get(state.clientOwnChampion)
+    : undefined;
+  const lockedChampion = champSelect?.locked === true ? clientPreview
+    : champSelect?.locked === false ? undefined : snapshotChampion;
   const liveChampion = lockedChampion ?? clientPreview;
   const livePickKey = liveChampion
     ? JSON.stringify([champSelect?.sessionId ?? state.clientSession, liveChampion.id])

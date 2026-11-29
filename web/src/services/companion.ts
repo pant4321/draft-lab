@@ -11,7 +11,13 @@ import {
 } from './companion-session';
 import type { CompanionSession } from './companion-session';
 
-type ChampionSelect = { sessionId: string; championId: number | null; role: Role | null; flashPosition: FlashPosition | null };
+type ChampionSelect = {
+  sessionId: string;
+  championId: number | null;
+  locked: boolean | null;
+  role: Role | null;
+  flashPosition: FlashPosition | null;
+};
 type BridgeState = {
   status: string;
   message: string;
@@ -153,6 +159,7 @@ function readState(value: unknown): BridgeState {
       ? {
           sessionId: context.sessionId,
           championId: isChampionId(context.championId) ? context.championId : null,
+          locked: typeof context.locked === 'boolean' ? context.locked : null,
           role: isRole(context.role) ? context.role : null,
           flashPosition: context.flashPosition === 'left' || context.flashPosition === 'right' ? context.flashPosition : null,
         }

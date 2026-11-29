@@ -53,7 +53,7 @@ Version 0.1.3 changes blindability to counterpick safety only: negative enemy de
 
 - Import locked picks and completed bans during champion select. Unlocked hovers are excluded.
 - When a Summoner's Rift match starts and League reports all five roles for each team, update the board with the reported champion and role assignments. Until then, the champion-select board stays visible. The update replaces conflicting role pins. Bans captured in champion select carry over.
-- Custom-game bots are imported from their selected roster champions because League omits their pick actions. Human hovers remain excluded. If your assigned role is blank and teammates occupy four known roles, use the remaining role.
+- Custom-game bots are imported from their selected roster champions because League omits their pick actions. If the local player has no pick action in a custom game, wait until finalization to treat their roster champion as locked. If your assigned role is blank and teammates occupy four known roles, use the remaining role.
 - Use the local player's assigned role when available. Enemy roles are inferred from the website's saved role counts, not hidden opponent information.
 - Use teammate assigned positions as hints. Manual moves and swaps override those hints.
 - Recompute recommendations when picks, bans, or roles change. Defer updates while a card is being dragged or its move dialog is open.

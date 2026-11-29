@@ -189,14 +189,15 @@ def normalize_session(session: dict) -> dict:
             cell = player.get("cellId")
             role = ROLES.get(str(player.get("assignedPosition", "")).lower()) if team_key == "myTeam" else None
             champion = positive_id(player.get("championId"))
-            # Custom-game bots have selected roster champions but no pick actions.
-            selected = cell in locked or bool(session.get("isCustomGame") and cell not in pick_actors)
+            no_custom_pick_action = bool(session.get("isCustomGame") and cell not in pick_actors)
             if team_key == "myTeam" and cell == local_cell:
                 player_role = role
-                player_champion = champion if selected else None
+                # The local roster can show a hover before a custom game creates a pick action.
+                if cell in locked or (no_custom_pick_action and is_finalizing(session)):
+                    player_champion = champion
                 continue
-            # The roster reflects champion trades, while completed actions establish lock-in.
-            if champion and selected:
+            # Custom bots may have a roster champion without any pick action.
+            if champion and (cell in locked or no_custom_pick_action):
                 output.append({"id": champion, "role": role})
     if player_role is None:
         teammate_roles = {ROLES.get(str(player.get("assignedPosition", "")).lower())
@@ -441,9 +442,11 @@ class Poller:
             self.draft_game_id = game_id
             self.ensure_session(credentials.pid)
             own = draft_player(raw)
+            snapshot = normalize_session(raw) if own is not None else None
             champ_select = {
                 "sessionId": self.session_id,
                 "championId": draft_player_champion(raw, own) if own is not None else None,
+                "locked": snapshot is not None and snapshot["playerChampion"] is not None,
                 "role": ROLES.get(str(own.get("assignedPosition", "")).lower()) if own is not None else None,
                 "flashPosition": flash_position(current_spells(own)) if own is not None else None,
             }
@@ -452,7 +455,6 @@ class Poller:
                 self.state.publish("unsupported_draft", "Role-based Summoner's Rift drafts only", None,
                                    champ_select=champ_select)
                 return
-            snapshot = normalize_session(raw)
             self.draft_bans = snapshot["bans"]
             snapshot["sessionId"] = self.session_id
             self.state.publish("champ_select", "Champion select connected", snapshot, champ_select=champ_select)
