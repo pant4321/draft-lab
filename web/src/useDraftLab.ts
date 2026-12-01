@@ -13,6 +13,7 @@ import {
   draftReducer,
   initialDraftState,
   neededRoles,
+  withoutAllyHovers,
 } from './domain/draft-state';
 import type { DraftAction } from './domain/draft-state';
 import type { Champion, LoadedProfiles, Role, Roster } from './domain/types';
@@ -240,6 +241,7 @@ export function useDraftLab(
     weights,
     roster,
     pools,
+    hoveredAllies,
   } = state;
   const ignoredPicks = useMemo(() => new Set(ignored), [ignored]);
   const options = useMemo(
@@ -270,9 +272,9 @@ export function useDraftLab(
       : { ...result, ranked: prioritizePool(result.ranked, pool) };
   }, [draft, roleProfiles, blind, roster, options, pool]);
 
-  const { champSelect } = companionState;
-  const flashSession = champSelect?.sessionId;
-  const reportedFlash = champSelect?.flashPosition;
+  const champSelect = state.reviewingDraft ? null : companionState.champSelect;
+  const flashSession = companionState.champSelect?.sessionId;
+  const reportedFlash = companionState.champSelect?.flashPosition;
   useEffect(() => {
     if (!flashSession || !reportedFlash || observedFlashSession.current === flashSession) return;
     observedFlashSession.current = flashSession;
@@ -290,7 +292,7 @@ export function useDraftLab(
     ranking &&
     !state.inheritedSelection &&
     !ranking.ranked.some((row) => row.id === state.selected)
-      ? !champSelect && ranking.mode === 'draft'
+      ? !champSelect && !state.reviewingDraft && ranking.mode === 'draft'
         ? (ranking.ranked[0]?.id ?? null)
         : null
       : state.selected;
@@ -334,7 +336,7 @@ export function useDraftLab(
     if (initialized)
       writePreferences(
         {
-          draft,
+          draft: withoutAllyHovers(draft, hoveredAllies),
           includeStrength,
           autoRoles,
           roleOverrides,
@@ -348,6 +350,7 @@ export function useDraftLab(
   }, [
     initialized,
     draft,
+    hoveredAllies,
     includeStrength,
     autoRoles,
     roleOverrides,
@@ -369,7 +372,9 @@ export function useDraftLab(
   }
 
   function manual(action?: DraftAction) {
-    if (state.syncing) companion.current?.pause();
+    if (state.syncing || (!companionState.paused &&
+        (action?.type === 'importMatch' || action?.type === 'swapTeams')))
+      companion.current?.pause();
     if (action) dispatch(action);
   }
 

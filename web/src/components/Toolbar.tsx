@@ -17,9 +17,11 @@ import { Dialog } from './shared';
 export function Header({
   lab,
   onDownload,
+  onCurrentGame,
 }: {
   lab: DraftLab;
   onDownload: () => void;
+  onCurrentGame?: () => void;
 }) {
   const { data, entries, catalog, requestedDatasetId, requestDataset } = lab;
   const options = [...(entries?.values() ?? [])].filter(
@@ -50,6 +52,18 @@ export function Header({
       </a>
       <nav>
         <span className="active">Draft picker</span>
+        {onCurrentGame && (
+          <button
+            id="current-game-open"
+            type="button"
+            aria-haspopup="dialog"
+            aria-controls={data ? 'current-game-dialog' : undefined}
+            disabled={!data}
+            onClick={onCurrentGame}
+          >
+            Current game
+          </button>
+        )}
         <button
           id="companion-download-open"
           type="button"

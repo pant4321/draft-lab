@@ -72,6 +72,8 @@ export type ClientDraftSnapshot = {
   sessionId: string;
   playerChampion: ChampionId | null;
   playerRole: Role | null;
+  playerHover?: ChampionId | null;
+  allyHovers?: ClientPick[];
   allies: ClientPick[];
   enemies: ClientPick[];
   bans: ChampionId[];

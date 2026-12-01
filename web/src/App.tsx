@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Breakdown } from './components/Breakdown';
 import { ChampionBuild } from './components/ChampionBuild';
+import { CurrentGameDialog } from './components/CurrentGame';
 import { FloatingSlot, TeamBoard, useBoardDrag } from './components/DraftBoard';
 import type { PickerTarget } from './components/DraftBoard';
 import {
@@ -16,10 +17,13 @@ import { CompanionDialog, Controls, Header } from './components/Toolbar';
 import type { CompanionDialogMode } from './components/Toolbar';
 import { ROLES } from './domain/types';
 import type { Role } from './domain/types';
+import type { DraftAction } from './domain/draft-state';
 import { createCompanionClient } from './services/companion';
 import type { CompanionConnector } from './services/companion';
 import { reconnectCompanion, rememberCompanionSession } from './services/companion-session';
 import type { CompanionSessionFields } from './services/companion-session';
+import { currentGameEndpoint } from './services/current-game';
+import { canUseCompanion } from './services/site-location';
 import { useDraftLab } from './useDraftLab';
 
 function pairedConnector(value: CompanionSessionFields): CompanionConnector {
@@ -43,11 +47,20 @@ export function App({ connect }: { connect: CompanionConnector | null }) {
     openings: 0,
   });
   const [settings, setSettings] = useState(false);
+  const [currentGameOpen, setCurrentGameOpen] = useState(false);
+  const page = new URL(window.location.href);
+  const gameEndpoint = currentGameEndpoint(page);
+  const currentGameAvailable = canUseCompanion(page);
   const [openBuildKey, setOpenBuildKey] = useState<string | null>(null);
   const autoOpenedDraft = useRef<string | null>(null);
-  const { champSelect, connected, paused, canApplyRunes, canApplyLoadout } = lab.companionState;
+  const { connected, paused, canApplyRunes, canApplyLoadout, canLookupCurrentGame } = lab.companionState;
+  const champSelect = state.reviewingDraft ? null : lab.companionState.champSelect;
   const buildChampion = liveChampion ??
     (selected === null ? undefined : state.roster.get(selected));
+  const canSwapTeams = Boolean(buildChampion) || ROLES.some((role) => {
+    const ally = state.draft.allies[role];
+    return (ally !== null && !state.hoveredAllies.includes(ally)) || state.draft.enemies[role] !== null;
+  });
   const buildKey = connected && buildChampion
     ? JSON.stringify([champSelect?.sessionId ?? state.clientSession, buildChampion.id])
     : null;
@@ -113,12 +126,23 @@ export function App({ connect }: { connect: CompanionConnector | null }) {
     });
   }
 
+  function openDraftReview(action: Extract<DraftAction, { type: 'importMatch' | 'swapTeams' }>) {
+    setSearch('');
+    setOpenBuildKey(null);
+    spread.hide();
+    manual(action);
+  }
+
   return (
     <>
       <main>
         <Header
           lab={lab}
           onDownload={() => openCompanionDialog('open')}
+          onCurrentGame={currentGameAvailable ? () => {
+            spread.hide();
+            setCurrentGameOpen(true);
+          } : undefined}
         />
         <Controls
           lab={lab}
@@ -162,6 +186,9 @@ export function App({ connect }: { connect: CompanionConnector | null }) {
             lab={lab}
             side="enemies"
             openPicker={openPicker}
+            swapTeams={canSwapTeams ? () => openDraftReview({
+              type: 'swapTeams', preview: buildChampion?.id ?? null,
+            }) : undefined}
             drag={drag}
           />
         </section>
@@ -193,6 +220,19 @@ export function App({ connect }: { connect: CompanionConnector | null }) {
         open={settings}
         close={() => setSettings(false)}
       />
+      {currentGameAvailable && lab.data && (
+        <CurrentGameDialog
+          workerEndpoint={gameEndpoint}
+          companionLookup={canLookupCurrentGame ? companionClient?.requestCurrentGame : undefined}
+          companionNeedsUpdate={connected && !canLookupCurrentGame}
+          openCompanion={() => openCompanionDialog(connected ? 'update' : 'open')}
+          open={currentGameOpen}
+          close={() => setCurrentGameOpen(false)}
+          roster={state.roster}
+          selection={lab.data.selection}
+          onImport={(draft, focus) => openDraftReview({ type: 'importMatch', draft, focus })}
+        />
+      )}
       <ChampionPicker
         key={'champion-' + picker.openings}
         lab={lab}
@@ -214,7 +254,7 @@ export function App({ connect }: { connect: CompanionConnector | null }) {
           role={buildRole}
           rank={lab.catalog?.rank}
           flashPosition={lab.flashPosition ?? champSelect?.flashPosition ?? null}
-          importSpells={canApplyLoadout}
+          importSpells={Boolean(champSelect && canApplyLoadout)}
           onApply={(canApplyLoadout || canApplyRunes) && companionClient && champSelect
             ? (loadout) => canApplyLoadout
               ? companionClient.applyLoadout(champSelect.sessionId, loadout, lab.flashPosition)

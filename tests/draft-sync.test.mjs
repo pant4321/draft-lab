@@ -32,3 +32,15 @@ test('unknown and duplicated IDs never corrupt the draft, and role override is r
  assert.deepEqual(result.unknown,[999999]);assert.deepEqual(result.draft.bans,[111]);validateDraft(result.draft);
  assert.equal(Object.values(result.draft.enemies).filter(id=>id===64).length,1);
 });
+
+test('ally hovers fill open roles after confirmed picks and respect bans and your own hover', () => {
+  const result = mergeClientSnapshot(emptyDraft(), {
+    ...snapshot, playerChampion: null, playerHover: 35,
+    allyHovers: [{ id: 25, role: 'support' }, { id: 111, role: 'support' },
+      { id: 35, role: 'bottom' }, { id: 64, role: 'bottom' }],
+  }, catalog);
+  assert.deepEqual(result.hoveredAllies, [25]);
+  assert.equal(result.draft.allies.support, 25);
+  assert.equal(result.draft.allies.bottom, null);
+  assert.deepEqual(result.draft.bans, [111]);
+});

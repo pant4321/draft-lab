@@ -24,6 +24,7 @@ type BridgeState = {
   revision: number;
   temporaryRunes: boolean;
   loadoutImport: boolean;
+  currentGameLookup: boolean;
   champSelect: ChampionSelect | null;
   snapshot: ClientSnapshot | null;
 };
@@ -52,6 +53,7 @@ export type CompanionState = {
   champSelect: ChampionSelect | null;
   canApplyRunes: boolean;
   canApplyLoadout: boolean;
+  canLookupCurrentGame: boolean;
   busy: boolean;
   prompt: boolean;
 };
@@ -72,6 +74,7 @@ export const initialCompanionState: CompanionState = {
   champSelect: null,
   canApplyRunes: false,
   canApplyLoadout: false,
+  canLookupCurrentGame: false,
   busy: false,
   prompt: false,
 };
@@ -129,10 +132,12 @@ function readSnapshot(raw: unknown): ClientSnapshot | null {
       return null;
     return { phase: 'game', sessionId, player, allies, enemies, bans };
   }
+  const allyHovers = readPicks(raw.allyHovers);
   return {
     sessionId,
     playerRole: isRole(raw.playerRole) ? raw.playerRole : null,
     playerChampion: isChampionId(raw.playerChampion) ? raw.playerChampion : null,
+    ...(allyHovers.length ? { allyHovers } : {}),
     allies: readPicks(raw.allies),
     enemies: readPicks(raw.enemies),
     bans,
@@ -149,12 +154,18 @@ function readState(value: unknown): BridgeState {
   )
     throw Error('connection');
   const context = value.champSelect;
+  const snapshot = readSnapshot(value.snapshot);
+  if (snapshot && snapshot.phase !== 'game' && isRecord(context) &&
+      context.sessionId === snapshot.sessionId && context.locked === false && isChampionId(context.championId)) {
+    snapshot.playerHover = context.championId;
+  }
   return {
     status: value.status,
     message: value.message,
     revision: value.revision,
     temporaryRunes: value.temporaryRunes === true,
     loadoutImport: value.loadoutImport === true,
+    currentGameLookup: value.currentGameLookup === true,
     champSelect: isRecord(context) && typeof context.sessionId === 'string'
       ? {
           sessionId: context.sessionId,
@@ -164,7 +175,7 @@ function readState(value: unknown): BridgeState {
           flashPosition: context.flashPosition === 'left' || context.flashPosition === 'right' ? context.flashPosition : null,
         }
       : null,
-    snapshot: readSnapshot(value.snapshot),
+    snapshot,
   };
 }
 
@@ -196,6 +207,7 @@ export function createCompanionClient(
       : null;
     state.canApplyRunes = Boolean(state.champSelect && bridge?.temporaryRunes);
     state.canApplyLoadout = Boolean(state.champSelect && bridge?.loadoutImport);
+    state.canLookupCurrentGame = Boolean(state.connected && bridge?.currentGameLookup);
     onChange(
       state,
       importSnapshot && state.syncing
@@ -210,8 +222,8 @@ export function createCompanionClient(
   }
 
   function request(
-    path: '/api/state' | '/api/quit' | '/api/runes' | '/api/loadout',
-    controller: AbortController,
+    path: '/api/state' | '/api/quit' | '/api/runes' | '/api/loadout' | '/api/current-game',
+    controller: { signal: AbortSignal },
     body?: string,
   ) {
     const init = {
@@ -415,6 +427,11 @@ export function createCompanionClient(
     },
     resume() {
       setPaused(false);
+    },
+    async requestCurrentGame(riotId: string, platform: string, signal: AbortSignal) {
+      if (stopped || !state.canLookupCurrentGame)
+        throw Error('Connect an updated DraftEdge Companion to look up a match.');
+      return request('/api/current-game', { signal }, JSON.stringify({ riotId, platform }));
     },
     async applyRunes(sessionId: string, page: RuneLoadout) {
       if (stopped || !state.canApplyRunes || state.champSelect?.sessionId !== sessionId)

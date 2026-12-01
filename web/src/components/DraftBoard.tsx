@@ -153,6 +153,7 @@ function SlotContent({
   champion,
   own = false,
   locked = false,
+  hovering = false,
   marker,
   hint,
 }: {
@@ -160,6 +161,7 @@ function SlotContent({
   champion?: Champion;
   own?: boolean;
   locked?: boolean;
+  hovering?: boolean;
   marker?: 'fixed' | 'uncertain';
   hint?: string;
 }) {
@@ -173,7 +175,7 @@ function SlotContent({
       <span className="slot-text">
         <span className="slot-role">
           {ROLE_NAMES[role]}
-          {marker && (
+          {hovering ? <span className="role-marker hover-pick">Hover</span> : marker && (
             <span className={'role-marker ' + marker} title={hint}>
               {marker === 'fixed' ? 'Pinned' : '?'}
             </span>
@@ -199,6 +201,7 @@ export function TeamBoard({
   openBuild,
   ownChampion,
   ownLocked = false,
+  swapTeams,
   drag,
 }: {
   lab: DraftLab;
@@ -207,6 +210,7 @@ export function TeamBoard({
   openBuild?: () => void;
   ownChampion?: Champion;
   ownLocked?: boolean;
+  swapTeams?: () => void;
   drag: ReturnType<typeof useBoardDrag>;
 }) {
   const {
@@ -217,6 +221,7 @@ export function TeamBoard({
       roleOverrides,
       roleDetails,
       ignoredPicks,
+      hoveredAllies,
       drag: active,
     },
     pending,
@@ -229,15 +234,14 @@ export function TeamBoard({
     <aside className={'team ' + side}>
       <div className="teamhead">
         <h2>{allied ? 'Your team' : 'Enemy team'}</h2>
-        <span id={allied ? 'allied-count' : 'enemy-count'}>
-          {Object.values(draft[side]).filter((id) => id !== null).length}{' '}
-          revealed
-        </span>
+        {!allied && <button type="button" className="ghost team-swap" disabled={!swapTeams || pending}
+          onClick={swapTeams}>Swap teams</button>}
       </div>
       <div id={side} className="slots">
         {ROLES.map((role) => {
           const own = allied && role === draft.role;
           const id = draft[side][role];
+          const hovering = allied && id !== null && hoveredAllies.includes(id);
           const champion = own ? ownChampion : id === null ? undefined : roster.get(id);
           const pinned =
             autoRoles && !own && id !== null && roleOverrides[side][id] === role;
@@ -268,6 +272,7 @@ export function TeamBoard({
               champion={champion}
               own={own}
               locked={own && ownLocked}
+              hovering={hovering}
               marker={pinned ? 'fixed' : uncertain ? 'uncertain' : undefined}
               hint={hint}
             />
@@ -303,7 +308,7 @@ export function TeamBoard({
                   data-role={role}
                   title={champion ? hint : ''}
                   aria-label={`Choose ${team} ${ROLE_NAMES[role]}`}
-                  aria-description={pinned ? 'Pinned to this role' : undefined}
+                  aria-description={hovering ? 'Teammate hover' : pinned ? 'Pinned to this role' : undefined}
                   disabled={pending}
                   onClick={() => openPicker({ side, role })}
                   onDragStart={(event) => event.preventDefault()}

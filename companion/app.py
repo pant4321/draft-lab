@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, urlsplit, urlencode
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from companion.champion_builds import build_query, get_build
+from companion.current_game import LookupErrorCode, find_live_game, parse_lookup
 from companion.lcu import Poller
 from companion.loadout import LoadoutSelection, SpellImportError
 from companion.pairing import LIVE_ORIGINS, PAIRING_PORTS, PendingPairings, allowed_origin
@@ -25,7 +26,7 @@ from companion.startup import START_IN_TRAY
 from companion.updates import UpdateChecker
 from companion.windows_launch import WindowsActivation, parse_activation_args
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 LIVE_SITE = "https://pant4321.github.io/draft-lab/"
 LIVE_ORIGIN = "https://pant4321.github.io"
 BRIDGE_PROTOCOL = 1
@@ -126,6 +127,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         routes = {"/api/state": ("GET", "X-DraftLab-Session"),
                   "/api/build": ("GET", "X-DraftLab-Session"),
+                  "/api/current-game": ("POST", "Content-Type, X-DraftLab-Session"),
                   "/api/quit": ("POST", "X-DraftLab-Session"),
                   "/api/runes": ("POST", "Content-Type, X-DraftLab-Session"),
                   "/api/loadout": ("POST", "Content-Type, X-DraftLab-Session"),
@@ -165,6 +167,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
                 state = self.server.state.read()
                 state["temporaryRunes"] = self.server.apply_runes is not None
                 state["loadoutImport"] = self.server.apply_loadout is not None
+                state["currentGameLookup"] = True
                 origin = self.headers.get("Origin")
                 # An authenticated browser can request a separate, process-lifetime key.
                 if url.query == "remember=1" and allowed_origin(origin) and not self.server.stop.is_set():
@@ -223,6 +226,9 @@ class BridgeHandler(BaseHTTPRequestHandler):
         if not self.authorized():
             self.send_json({"error": "Local companion session required."}, 403)
             return
+        if path == "/api/current-game":
+            self.lookup_current_game()
+            return
         if path == "/api/runes":
             self.apply_selection(self.server.apply_runes, RuneSelection.parse, "rune")
             return
@@ -234,6 +240,34 @@ class BridgeHandler(BaseHTTPRequestHandler):
             return
         self.server.request_stop(lambda: self.send_json({"stopping": True}))
 
+    def read_small_json(self):
+        length = int(self.headers.get("Content-Length", "0"))
+        if not 0 < length <= 1024 or self.headers.get_content_type() != "application/json":
+            raise ValueError("Invalid JSON request.")
+        self.connection.settimeout(3)
+        body = self.rfile.read(length)
+        if len(body) != length:
+            raise ValueError("Incomplete JSON request.")
+        return json.loads(body)
+
+    def lookup_current_game(self):
+        if not allowed_origin(self.headers.get("Origin")):
+            self.send_json({"code": "unavailable"}, 403)
+            return
+        try:
+            query = parse_lookup(self.read_small_json())
+        except (OSError, ValueError, RecursionError):
+            self.send_json({"code": "invalid_lookup"}, 400)
+            return
+        try:
+            draft = find_live_game(*query)
+        except LookupErrorCode as error:
+            self.send_json({"code": error.code}, error.status)
+        except (OSError, ValueError, RecursionError):
+            self.send_json({"code": "unavailable"}, 502)
+        else:
+            self.send_json(draft)
+
     def apply_selection(self, apply, parse, kind):
         if not allowed_origin(self.headers.get("Origin")):
             self.send_json({"error": "Local companion session required."}, 403)
@@ -242,14 +276,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
             self.send_json({"error": f"The {kind} import is unavailable."}, 404)
             return
         try:
-            length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= 1024 or self.headers.get_content_type() != "application/json":
-                raise ValueError("Invalid rune import request.")
-            self.connection.settimeout(3)
-            body = self.rfile.read(length)
-            if len(body) != length:
-                raise ValueError("Incomplete rune import request.")
-            selection = parse(json.loads(body))
+            selection = parse(self.read_small_json())
         except (OSError, ValueError):
             self.send_json({"error": f"Invalid {kind} import request."}, 400)
             return

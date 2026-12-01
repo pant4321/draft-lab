@@ -143,6 +143,19 @@ class UpdateTests(unittest.TestCase):
                 self.assertEqual(state.read()["status"], "connected")
                 self.assertNotIn("PRIVATE", json.dumps(state.read()))
 
+    def test_checking_again_can_find_a_release_published_after_startup(self):
+        state = State()
+        results = iter((release("0.1.3"), release("0.1.4")))
+        checker = UpdateChecker(state, threading.Event(), "0.1.3",
+                                lambda version: release_update(next(results), version))
+
+        checker.start().join(timeout=3)
+        self.assertEqual(state.read()["update"]["status"], "current")
+
+        checker.start().join(timeout=3)
+        self.assertEqual(state.read()["update"]["status"], "available")
+        self.assertEqual(state.read()["update"]["latestVersion"], "0.1.4")
+
     def test_installed_update_verifies_download_before_handoff_and_keeps_app_open_on_failure(self):
         payload = b'installer fixture'
         value = release('0.1.12')

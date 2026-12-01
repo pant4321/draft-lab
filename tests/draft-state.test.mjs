@@ -12,6 +12,25 @@ const snapshot = (sessionId, enemies) => ({
 });
 const apply = (state, input) => draftReducer(state, { type: 'companion', enabled: true, syncing: true, snapshot: input });
 
+test('imported matches keep their lane assignments and skip unavailable champions', () => {
+  let state = draftReducer(initialDraftState(), { type: 'roster', roster });
+  state = draftReducer(state, { type: 'autoRoles', enabled: true });
+  state = apply(state, snapshot('one', [1]));
+  state = draftReducer(state, { type: 'ignore', id: 1 });
+  state = draftReducer(state, { type: 'importMatch', focus: 4,
+    draft: { role: 'top', allies: { middle: 3, support: 99 }, enemies: { middle: 2 }, bans: [1, 100] },
+  });
+  expect(state).toMatchObject({
+    draft: { role: 'top', allies: { top: null, middle: 3, support: null }, enemies: { middle: 2 }, bans: [1] },
+    selected: 4, inheritedSelection: true, ignoredPicks: [], clientOwnChampion: null,
+    roleOverrides: { allies: { 3: 'middle' }, enemies: { 2: 'middle' } },
+    reviewingDraft: true, syncing: false,
+  });
+  state = apply(state, snapshot('one', [3]));
+  expect(state.reviewingDraft).toBe(false);
+  expect(state.clientOwnChampion).toBe(4);
+});
+
 test('old draft records are restored, normalizing invalid entries without losing valid preferences', () => {
   const value = {
     draft: { role: 'jungle', allies: { top: 1 }, enemies: { middle: 2 }, bans: [3] },
@@ -26,6 +45,21 @@ test('old draft records are restored, normalizing invalid entries without losing
     roleOverrides: { allies: {}, enemies: { 2: 'middle' } }, selected: 4, inheritedSelection: true, ignoredPicks: [2] });
   expect(readDraft({ getItem: () => '{' }, roster).draft.bans).toEqual([]);
   expect(readDraft({ getItem: () => JSON.stringify({ draft: { ...value.draft, bans: [1] } }) }, roster).selected).toBeNull();
+});
+
+test('swapping teams uses the opponent in your role and preserves lane assignments and bans', () => {
+  let state = draftReducer(initialDraftState(), { type: 'roster', roster });
+  state = draftReducer(state, {
+    type: 'importMatch', focus: 4,
+    draft: { role: 'top', allies: { middle: 3 }, enemies: { top: 2 }, bans: [1] },
+  });
+  const original = state.draft;
+  state = draftReducer(state, { type: 'swapTeams', preview: state.selected });
+  expect(state.draft).toMatchObject({ allies: { top: null, middle: null }, enemies: { top: 4, middle: 3 }, bans: [1] });
+  expect(state.selected).toBe(2);
+  state = draftReducer(state, { type: 'swapTeams', preview: state.selected });
+  expect(state.draft).toEqual(original);
+  expect(state.selected).toBe(4);
 });
 
 test('only the latest snapshot waits for a role swap, and manual pins survive the queued update', () => {

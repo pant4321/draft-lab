@@ -1,5 +1,5 @@
 import { emptyPools } from './champion-pool';
-import { emptyDraft } from './draft-math';
+import { emptyDraft, validateDraft } from './draft-math';
 import {
   cleanRoleOverrides,
   inferDraftRoles,
@@ -12,11 +12,12 @@ import {
   mergeClientSnapshot,
 } from './draft-sync';
 import { defaultMultipliers } from './draft-weights';
-import { ROLES } from './types';
+import { ROLES, SIDES, byRole } from './types';
 import { blankSavedDraft, blockedChampions } from '../services/storage';
 import type { SavedDraft } from '../services/storage';
 import type {
   ClientSnapshot,
+  Draft,
   Multipliers,
   Pools,
   Role,
@@ -39,6 +40,8 @@ export type DraftState = SavedDraft & {
   clientOwnChampion: number | null;
   clientHints: RoleOverrides;
   syncing: boolean;
+  reviewingDraft: boolean;
+  hoveredAllies: number[];
   drag: DragSource | null;
   queuedSnapshot: ClientSnapshot | null;
   notice: string;
@@ -52,6 +55,8 @@ export type DraftAction =
     }
   | { type: 'pick'; side: Side; role: Role; id: number | null }
   | { type: 'ban' | 'ignore'; id: number }
+  | { type: 'importMatch'; draft: Draft; focus: number }
+  | { type: 'swapTeams'; preview: number | null }
   | { type: 'role'; role: Role; preview: number | null }
   | { type: 'select'; id: number | null; inherited?: boolean }
   | { type: 'reset' | 'clearCorrections' }
@@ -79,6 +84,8 @@ export function initialDraftState(): DraftState {
     clientOwnChampion: null,
     clientHints: blankOverrides(),
     syncing: false,
+    reviewingDraft: false,
+    hoveredAllies: [],
     drag: null,
     queuedSnapshot: null,
     notice: '',
@@ -112,6 +119,44 @@ function reconcile(state: DraftState): DraftState {
   };
 }
 
+function reviewDraft(state: DraftState, draft: Draft, selected: number | null, notice = '') {
+  const roleOverrides = blankOverrides();
+  for (const side of SIDES) {
+    for (const role of ROLES) {
+      const id = draft[side][role];
+      if (id !== null) roleOverrides[side][id] = role;
+    }
+  }
+  return reconcile({
+    ...state,
+    draft,
+    selected,
+    inheritedSelection: selected !== null,
+    roleOverrides,
+    clientSession: null,
+    clientRoleOverride: null,
+    clientOwnChampion: null,
+    clientHints: blankOverrides(),
+    syncing: false,
+    reviewingDraft: true,
+    hoveredAllies: [],
+    drag: null,
+    queuedSnapshot: null,
+    notice,
+  });
+}
+
+export function withoutAllyHovers(draft: Draft, hoveredAllies: readonly number[]): Draft {
+  if (!hoveredAllies.length) return draft;
+  return {
+    ...draft,
+    allies: byRole((role) => {
+      const id = draft.allies[role];
+      return id !== null && hoveredAllies.includes(id) ? null : id;
+    }),
+  };
+}
+
 function importSnapshot(
   state: DraftState,
   snapshot: ClientSnapshot,
@@ -140,6 +185,7 @@ function importSnapshot(
     clientSession: snapshot.sessionId,
     clientRoleOverride,
     autoRoles: true,
+    hoveredAllies: result.hoveredAllies,
     ignoredPicks: newSession ? [] : state.ignoredPicks,
     notice: result.unknown.length
       ? 'Some champions are missing from this snapshot'
@@ -203,6 +249,39 @@ export function draftReducer(
         : [...draft.bans, action.id];
       return reconcile({ ...state, draft: { ...draft, bans }, notice: '' });
     }
+    case 'importMatch': {
+      const imported = validateDraft(action.draft);
+      const knownPick = (id: number | null) =>
+        id !== null && state.roster.has(id) ? id : null;
+      const draft = {
+        ...imported,
+        allies: byRole((role) => knownPick(imported.allies[role])),
+        enemies: byRole((role) => knownPick(imported.enemies[role])),
+        bans: imported.bans.filter((id) => state.roster.has(id)),
+      };
+      const selected = knownPick(action.focus);
+      const missingChampion = [action.focus, ...blockedChampions(imported)].some(
+        (id) => id !== null && !state.roster.has(id),
+      );
+      return reviewDraft(
+        { ...state, ignoredPicks: [] },
+        draft,
+        selected,
+        missingChampion ? 'Some champions could not be imported from this match.' : '',
+      );
+    }
+    case 'swapTeams': {
+      const draft = withoutAllyHovers(state.draft, state.hoveredAllies);
+      const { role, allies, enemies, bans } = draft;
+      const preview = action.preview !== null && state.roster.has(action.preview) &&
+        !blockedChampions(draft).includes(action.preview) ? action.preview : null;
+      return reviewDraft(state, {
+        role,
+        allies: { ...enemies, [role]: null },
+        enemies: { ...allies, [role]: preview },
+        bans,
+      }, enemies[role]);
+    }
     case 'ignore': {
       const ignoredPicks = state.ignoredPicks.includes(action.id)
         ? state.ignoredPicks.filter((id) => id !== action.id)
@@ -249,6 +328,8 @@ export function draftReducer(
         selected: null,
         inheritedSelection: false,
         clientOwnChampion: null,
+        reviewingDraft: false,
+        hoveredAllies: [],
         notice: '',
       });
     case 'clearCorrections':
@@ -307,8 +388,8 @@ export function draftReducer(
       }
     }
     case 'companion': {
-      const next = action.enabled
-        ? { ...state, syncing: action.syncing }
+      let next = action.enabled
+        ? { ...state, syncing: action.syncing, reviewingDraft: false }
         : {
             ...state,
             syncing: false,
@@ -316,6 +397,20 @@ export function draftReducer(
             clientHints: blankOverrides(),
             clientOwnChampion: null,
           };
+      if (!action.syncing && next.hoveredAllies.length) {
+        const draft = withoutAllyHovers(next.draft, next.hoveredAllies);
+        const confirmed = (id: number) => !next.hoveredAllies.includes(id);
+        const alliedDetails = Object.fromEntries(Object.entries(next.roleDetails.allies)
+          .filter(([id]) => confirmed(Number(id))));
+        next = {
+          ...next,
+          draft,
+          roleDetails: { ...next.roleDetails, allies: alliedDetails },
+          roleOverrides: cleanRoleOverrides(draft, next.roleOverrides),
+          ignoredPicks: next.ignoredPicks.filter(confirmed),
+          hoveredAllies: [],
+        };
+      }
       if (!action.snapshot || !action.syncing) return next;
       try {
         return importSnapshot(next, action.snapshot);

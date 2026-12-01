@@ -41,6 +41,8 @@ jobs:
         run: python -m unittest discover -s tests/python
       - name: Stage public site and combined dataset
         run: npm run build
+        env:
+          VITE_CURRENT_GAME_API: ${{ vars.DRAFTEDGE_CURRENT_GAME_API }}
       - name: Install browser test runtime
         run: npx playwright install --with-deps chromium
       - name: Test the production site

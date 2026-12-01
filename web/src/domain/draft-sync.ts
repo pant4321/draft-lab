@@ -60,6 +60,7 @@ export function mergeClientSnapshot(
     hints: RoleOverrides = { allies: {}, enemies: {} },
     unknown: number[] = [];
   const teams: Record<Side, number[]> = { allies: [], enemies: [] };
+  const hoveredAllies: number[] = [];
   const own =
     snapshot.playerChampion != null && champions.has(snapshot.playerChampion)
       ? snapshot.playerChampion
@@ -81,6 +82,16 @@ export function mergeClientSnapshot(
       if (pick.role != null && ROLES.includes(pick.role) && side === 'allies')
         hints[side][pick.id] = pick.role;
     }
+  const bans = new Set(snapshot.bans);
+  for (const pick of snapshot.allyHovers ?? []) {
+    if (teams.allies.length === 4) break;
+    if (!champions.has(pick.id) || seen.has(pick.id) || bans.has(pick.id) || pick.id === snapshot.playerHover)
+      continue;
+    seen.add(pick.id);
+    teams.allies.push(pick.id);
+    hoveredAllies.push(pick.id);
+    if (pick.role != null && ROLES.includes(pick.role)) hints.allies[pick.id] = pick.role;
+  }
   // Make a valid temporary draft so cleanup can retain corrections by champion ID.
   for (const side of SIDES) {
     const slots = ROLES.filter((r) => !(side === 'allies' && r === role));
@@ -108,6 +119,7 @@ export function mergeClientSnapshot(
     overrides: manual,
     hints,
     ownChampion: own,
+    hoveredAllies,
     unknown: [...new Set(unknown)],
   };
 }
@@ -154,5 +166,5 @@ export function applyMatchSnapshot(
     }
   }
   validateDraft(draft);
-  return { draft, overrides, hints, ownChampion, unknown };
+  return { draft, overrides, hints, ownChampion, unknown, hoveredAllies: [] };
 }

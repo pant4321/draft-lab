@@ -1,5 +1,52 @@
 import { expect, test } from '@playwright/test';
 
+test('teammate hovers contribute to synergy and are only saved after lock-in', async ({ page, context }) => {
+  const token = 'h'.repeat(43);
+  const sessionId = 'hover-test';
+  const headers = {
+    'access-control-allow-origin': 'http://127.0.0.1:8791',
+    'access-control-allow-methods': 'GET',
+    'access-control-allow-headers': 'X-DraftLab-Session',
+  };
+  let revision = 1;
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'permissions', {
+      value: { query: async () => ({ state: 'granted', addEventListener() {}, removeEventListener() {} }) },
+    });
+  });
+  await page.route(/^http:\/\/127\.0\.0\.1:8767\/api\/state(?:\?.*)?$/, async (route) => {
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers });
+      return;
+    }
+    const teammate = { id: revision === 1 ? 516 : 887, role: 'top' };
+    const locked = revision === 3;
+    await route.fulfill({ headers, json: {
+      status: 'champ_select', revision, bridgeProtocol: 1, message: 'Champion select',
+      champSelect: { sessionId, championId: 254, role: 'jungle', locked: false },
+      snapshot: { sessionId, playerRole: 'jungle', playerChampion: null,
+        allies: locked ? [teammate] : [], allyHovers: locked ? [] : [teammate], enemies: [], bans: [] },
+    } });
+  });
+  await page.goto('/#' + new URLSearchParams({ companion: token, port: '8767' }));
+  const top = page.getByRole('button', { name: 'Choose allied Top' });
+  const savedTop = () => page.evaluate(() =>
+    JSON.parse(localStorage.getItem('draftlab-draft-v1') ?? '{}').draft?.allies.top);
+  await expect(top).toContainText('Ornn');
+  await expect(top.getByText('Hover', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'With your team' })).toContainText('Ornn');
+  await expect.poll(savedTop).toBeNull();
+
+  revision = 2;
+  await expect(top).toContainText('Gwen');
+  await expect(top.getByText('Hover', { exact: true })).toBeVisible();
+
+  revision = 3;
+  await expect(top.getByText('Hover', { exact: true })).toBeHidden();
+  await expect(top).toContainText('Gwen');
+  await expect.poll(savedTop).toBe(887);
+});
+
 for (const pauseBeforeUpdate of [false, true]) {
   test(`match start corrects lane matchups ${pauseBeforeUpdate ? 'on resume' : 'automatically'}`, async ({ page, context }) => {
     const token = 's'.repeat(43);

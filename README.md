@@ -66,6 +66,8 @@ npm run test:e2e
 
 Pushes to `main` check out the pinned datasets, run these checks, and deploy `build/pages` to GitHub Pages. The browser suite serves that build at both the custom-domain root and the GitHub Pages project path. See [AGENTS.md](AGENTS.md) for repository rules.
 
+The [Current game Worker](worker/README.md) adds Riot ID lookup for active drafts. Its deployment and public rollout are configured separately from GitHub Pages.
+
 When updating the website icon, refresh the `v` query for `favicon.ico` in both HTML files and for `assets/draft-lab-mark.png` in the React header. Use the first 12 SHA-256 characters of each binary file. Vite versions the JS and CSS bundles automatically.
 
 ## License

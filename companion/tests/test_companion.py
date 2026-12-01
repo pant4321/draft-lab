@@ -10,11 +10,48 @@ import threading
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
+from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 
 from companion.app import BridgeServer, State, VERSION, LIVE_SITE, LIVE_ORIGIN, LIVE_ORIGINS
 from companion.lcu import Credentials, LeagueClient, LiveGameClient, Poller, normalize_match, normalize_session
 from companion.rune_import import RuneSelection
+from companion.tests.browser_fixture import FixtureServer
+
+
+class BrowserFixtureTests(unittest.TestCase):
+    def test_simulated_draft_is_only_available_to_local_preview(self):
+        state = State()
+        snapshot = {"allies": [{"id": 35, "role": "jungle"}], "enemies": [], "bans": []}
+        state.publish("champ_select", "Test draft connection", snapshot)
+        with FixtureServer(state, threading.Event()) as server:
+            preview = urlsplit(server.launch_url)
+            origin = f"{preview.scheme}://{preview.netloc}"
+            self.assertEqual(origin, "http://127.0.0.1:8765")
+            params = parse_qs(preview.fragment)
+            self.assertEqual(params["port"], [str(server.server_port)])
+            token = params["companion"][0]
+            state_url = f"{server.origin}/api/state"
+
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                request = Request(state_url, headers={"Origin": origin, "X-DraftLab-Session": token})
+                with urlopen(request, timeout=5) as response:
+                    self.assertEqual(response.headers["Access-Control-Allow-Origin"], origin)
+                    self.assertEqual(json.load(response)["snapshot"], snapshot)
+
+                for public_origin in LIVE_ORIGINS:
+                    with self.subTest(origin=public_origin):
+                        request = Request(state_url, headers={"Origin": public_origin, "X-DraftLab-Session": token})
+                        with self.assertRaises(HTTPError) as rejected:
+                            urlopen(request, timeout=5)
+                        with rejected.exception as response:
+                            self.assertEqual(response.code, 403)
+                            self.assertIsNone(response.headers.get("Access-Control-Allow-Origin"))
+            finally:
+                server.shutdown()
+                worker.join(timeout=5)
 
 
 def example_session():
@@ -43,15 +80,33 @@ def example_match_players():
 
 
 class ClientTests(unittest.TestCase):
-    def test_visible_locked_picks_only_and_no_identifiers(self):
+    def test_visible_picks_and_separate_allied_hovers_without_identifiers(self):
         value = normalize_session(example_session())
         self.assertEqual(value["allies"], [{"id": 516, "role": "top"}])
+        self.assertEqual(value["allyHovers"], [{"id": 103, "role": "middle"}])
         self.assertEqual(value["enemies"], [{"id": 64, "role": None}])
         self.assertEqual(value["bans"], [111, 58])
         self.assertEqual(value["playerRole"], "jungle")
         self.assertEqual(value["playerChampion"], 35)
         self.assertNotIn("PRIVATE", json.dumps(value))
         self.assertNotIn("summonerId", json.dumps(value))
+
+    def test_hover_intent_changes_clear_and_becomes_a_locked_pick(self):
+        raw = example_session()
+        ally = raw["myTeam"][2]
+        enemy = raw["theirTeam"][0]
+        action = raw["actions"][0][2]
+        ally.update(championId=0, championPickIntent=61)
+        enemy.update(championPickIntent=58)
+        action.update(championId=0)
+        self.assertEqual(normalize_session(raw)["allyHovers"], [{"id": 61, "role": "middle"}])
+        ally.update(championPickIntent=0)
+        self.assertEqual(normalize_session(raw)["allyHovers"], [])
+        ally.update(championId=61)
+        action.update(championId=61, completed=True)
+        locked = normalize_session(raw)
+        self.assertIn({"id": 61, "role": "middle"}, locked["allies"])
+        self.assertEqual(locked["allyHovers"], [])
 
     def test_trades_use_roster_ids_and_local_hover_is_not_a_lock(self):
         raw = example_session()
@@ -215,6 +270,32 @@ class BridgeTests(unittest.TestCase):
             with self.assertRaises(HTTPError) as duplicate_role:
                 self.request(path + "&draft=ornn:516:top,yone:777:top", auth)
             self.assertEqual(duplicate_role.exception.code, 400)
+
+    def test_current_game_requires_a_paired_origin_and_explicit_search(self):
+        path = "/api/current-game"
+        origin = {"Origin": LIVE_ORIGIN, "Content-Type": "application/json"}
+        auth = {**origin, "X-DraftLab-Session": self.server.session_token}
+        preflight = {"Origin": LIVE_ORIGIN, "Access-Control-Request-Method": "POST",
+                     "Access-Control-Request-Headers": "content-type, x-draftlab-session"}
+        posted = {"riotId": "Example#NA1", "platform": "na1"}
+        body = json.dumps(posted).encode()
+        draft = {"focus": 1, "allies": [1, 2, 3, 4, 5], "enemies": [6, 7, 8, 9, 10], "bans": ["wukong"]}
+        with patch("companion.app.find_live_game", return_value=draft) as lookup:
+            with self.request(path, preflight, "OPTIONS") as response:
+                self.assertEqual(response.status, 204)
+            with self.request("/api/state", auth) as response:
+                self.assertTrue(json.load(response)["currentGameLookup"])
+            for headers in (origin, {**auth, "Origin": "https://other.example"}):
+                with self.assertRaises(HTTPError) as rejected:
+                    self.request(path, headers, "POST", body)
+                self.assertEqual(rejected.exception.code, 403)
+            with self.assertRaises(HTTPError) as invalid:
+                self.request(path, auth, "POST", json.dumps({**posted, "url": "https://other.example"}).encode())
+            self.assertEqual(invalid.exception.code, 400)
+            lookup.assert_not_called()
+            with self.request(path, auth, "POST", body) as response:
+                self.assertEqual(json.load(response), draft)
+            lookup.assert_called_once_with("Example", "NA1", "na")
 
     def test_loadout_route_authorizes_and_validates_both_parts_before_applying(self):
         data = {"sessionId": "1:1", "runes": None, "spells": [4, 14], "flashPosition": "left"}

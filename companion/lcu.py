@@ -176,13 +176,13 @@ def is_finalizing(draft):
 
 
 def normalize_session(session: dict) -> dict:
-    """Exclude identities and unrevealed selections; keep only draft information."""
+    """Keep visible draft picks and allied hovers without player identities."""
     local_cell = session.get("localPlayerCellId")
     actions = [action for phase in session.get("actions", []) for action in phase]
     locked = {action.get("actorCellId") for action in actions
               if action.get("type") == "pick" and action.get("completed") is True}
     pick_actors = {action.get("actorCellId") for action in actions if action.get("type") == "pick"}
-    allies, enemies = [], []
+    allies, enemies, ally_hovers = [], [], []
     player_role, player_champion = None, None
     for team_key, output in (("myTeam", allies), ("theirTeam", enemies)):
         for player in session.get(team_key, []):
@@ -199,6 +199,11 @@ def normalize_session(session: dict) -> dict:
             # Custom bots may have a roster champion without any pick action.
             if champion and (cell in locked or no_custom_pick_action):
                 output.append({"id": champion, "role": role})
+            elif (team_key == "myTeam" and type(cell) is int and cell >= 0 and cell not in locked
+                  and type(local_cell) is int and local_cell >= 0):
+                hover = draft_player_champion(session, player)
+                if hover:
+                    ally_hovers.append({"id": hover, "role": role})
     if player_role is None:
         teammate_roles = {ROLES.get(str(player.get("assignedPosition", "")).lower())
                           for player in session.get("myTeam", []) if player.get("cellId") != local_cell}
@@ -216,7 +221,7 @@ def normalize_session(session: dict) -> dict:
         if action.get("type") == "ban" and action.get("completed") is True and champion and champion not in bans:
             bans.append(champion)
     return {"playerRole": player_role, "playerChampion": player_champion,
-            "allies": allies[:4], "enemies": enemies[:5], "bans": bans}
+            "allies": allies[:4], "enemies": enemies[:5], "bans": bans, "allyHovers": ally_hovers[:4]}
 
 
 def normalize_match(players, active_name):

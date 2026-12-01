@@ -75,6 +75,10 @@ QPushButton:focus {
     border-color: #8abd9f;
 }
 
+QPushButton:disabled {
+    color: #a9bfba;
+}
+
 QPushButton#openDraftEdge {
     background: #abe2c4;
     border-color: #abe2c4;

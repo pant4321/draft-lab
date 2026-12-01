@@ -1,0 +1,149 @@
+#current-game-open {
+  border: 0;
+  background: transparent;
+  color: var(--green);
+  padding: 0;
+  font: inherit;
+  white-space: nowrap;
+}
+
+#current-game-open:hover:not(:disabled) { text-decoration: underline; }
+
+#current-game-dialog {
+  width: min(830px, calc(100vw - 28px));
+  max-height: calc(100dvh - 28px);
+}
+
+.current-game-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+
+.current-game-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.current-game-source-note {
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.current-game-search label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.current-game-search input,
+.current-game-search select {
+  width: 100%;
+  min-width: 0;
+  min-height: 37px;
+}
+
+.current-game-search button { min-height: 37px; }
+
+.current-game-search input {
+  background: #111c1e;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 10px 12px;
+  font-size: 12px;
+}
+
+.current-game-review { margin-top: 20px; }
+
+.current-game-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.current-game-review-actions p,
+.current-game-bans p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.current-game-teams {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.current-game-teams section {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #132023;
+}
+
+.current-game-teams h3,
+.current-game-bans h3 { margin: 0 0 8px; font-size: 13px; }
+
+.current-game-teams ul,
+.current-game-bans ul { list-style: none; margin: 0; padding: 0; }
+
+.current-game-teams li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 4px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.current-game-teams .portrait { width: 28px; height: 28px; grid-column: 1; }
+.current-game-teams li > span { grid-column: 2; overflow-wrap: anywhere; }
+.current-game-teams li.current-game-focus { color: var(--green); background: #21382d; }
+.current-game-focus small { display: block; color: var(--muted); margin-top: 2px; }
+
+.current-game-teams select {
+  grid-column: 3;
+  min-width: 0;
+  padding: 5px;
+  font-size: 11px;
+}
+
+.current-game-bans { margin: 16px 0; }
+.current-game-bans ul { display: flex; flex-wrap: wrap; gap: 6px; }
+.current-game-review .breakdown { margin-bottom: 0; }
+
+@media (max-width: 560px) {
+  .current-game-search { grid-template-columns: minmax(0, 1fr) auto; }
+  .current-game-search label:first-child { grid-column: 1 / -1; }
+  .current-game-teams { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 380px) {
+  header:has(#current-game-open) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+    height: auto;
+    padding-block: 8px;
+  }
+  header:has(#current-game-open) nav { grid-column: 1 / -1; grid-row: 2; }
+}
+
+@media (pointer: coarse) {
+  #current-game-open { min-height: 44px; }
+}

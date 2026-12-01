@@ -270,7 +270,7 @@ class LauncherWindow(QWidget):
     def render_update(self, update):
         status = update["status"]
         text = {
-            "not_checked": "Checking for updates…",
+            "not_checked": "Ready to check for updates",
             "checking": "Checking for updates…",
             "current": "Up to date",
             "downloading": "Downloading update…",
@@ -288,15 +288,17 @@ class LauncherWindow(QWidget):
                 button, self.update_action = "Download update", lambda: webbrowser.open(update["downloadUrl"])
         elif status == "install_failed":
             button, self.update_action = "Retry update", lambda: self.updates.install(update)
-        elif status == "unavailable":
-            button, self.update_action = "Retry", self.updates.start
+        elif status in {"not_checked", "checking", "current", "unavailable"}:
+            button, self.update_action = "Check for updates", self.updates.start
         self.update_message.setText(f"v{self.updates.current_version} · {text}")
         self.update_button.setText(button)
+        self.update_button.setEnabled(status != "checking")
         self.update_button.setVisible(bool(button))
 
     def run_update_action(self):
         if self.update_action is not None:
             self.update_action()
+            self.refresh()
 
 
 def launcher(server, poller, stop, updates, title="DraftEdge Companion", *, activation=None, start_in_tray=False):

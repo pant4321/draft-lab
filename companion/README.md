@@ -27,13 +27,13 @@ When a new launcher session needs browser permission, choose **Connect to League
 - **Offline** or **Expired** offers **Reconnect → Open Companion** from the League menu. If the app is still running and the session is offline, you can also retry the existing connection.
 - After **Quit companion**, choose **Reopen Companion** in the same menu to start the app and reconnect the tab. **Blocked** offers local permission instructions, and **Update** offers the installer.
 
-## Startup update check
+## Checking for updates
 
 The companion makes one background request at startup to GitHub's latest stable release endpoint for `pant4321/draft-lab`. It compares numeric `companion-vMAJOR.MINOR.PATCH` versions and checks that the published download belongs to that release. It prefers `DraftEdgeCompanionSetup.exe`, with the portable ZIP and legacy `DraftLab.exe` as manual fallbacks. The request sends the app version and ordinary HTTP request metadata. [GitHub release API](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)
 
 Starting with 0.1.12, an installed copy shows **Update** when a newer installer has a published SHA-256 digest. One click downloads and verifies the installer before closing the companion. Windows runs setup in the background and reopens the app in the same installation folder. A failed download leaves the companion running and offers **Retry update**. Portable copies and releases without a verifiable installer offer **Download update** for a manual upgrade. To upgrade manually, quit the companion and run the newer installer.
 
-Equal or older releases show **Up to date**. Network errors, invalid metadata, or rate limits show **Update check unavailable** with **Retry**. The metadata request has a five-second timeout and a 512 KiB response cap.
+Equal or older releases show **Up to date**. Network errors, invalid metadata, or rate limits show **Update check unavailable**. Choose **Check for updates** next to the version in the Windows app to check again in either case. The metadata request has a five-second timeout and a 512 KiB response cap.
 
 The one-click updater accepts installers up to 256 MiB and offers **Download update** for larger ones. Release the higher cap in an installer at or below 64 MiB first so existing copies can receive it through one-click update. The updater checks the latest stable release, so users who skip that update and still have the old cap will need to install the first larger release manually.
 
@@ -51,7 +51,7 @@ With no revealed picks, the website shows champions sorted by blindability for y
 
 Version 0.1.3 changes blindability to counterpick safety only: negative enemy deltas multiplied by opponent role pick-rate share, with sample adjustment. Rare picks count less. Base WR, positive bonuses, and ally synergy do not affect this score. Spread graphs remain available as a separate visual.
 
-- Import locked picks and completed bans during champion select. Unlocked hovers are excluded.
+- Import locked picks and completed bans during champion select. Visible teammate hovers are marked as tentative and included in synergy estimates until they change or lock. Pausing live sync clears those hovers.
 - When a Summoner's Rift match starts and League reports all five roles for each team, update the board with the reported champion and role assignments. Until then, the champion-select board stays visible. The update replaces conflicting role pins. Bans captured in champion select carry over.
 - Custom-game bots are imported from their selected roster champions because League omits their pick actions. If the local player has no pick action in a custom game, wait until finalization to treat their roster champion as locked. If your assigned role is blank and teammates occupy four known roles, use the remaining role.
 - Use the local player's assigned role when available. Enemy roles are inferred from the website's saved role counts, not hidden opponent information.
@@ -67,6 +67,12 @@ The companion uses local HTTPS GET requests to read `/lol-gameflow/v1/gameflow-p
 An authenticated tab can request a reconnect key with `GET /api/state?remember=1`. `POST /api/reconnect` exchanges that key for a tab session on the same origin. The bridge holds reconnect keys in memory until it quits.
 
 The build overlay opens in the draft tab after League confirms your pick. The authenticated `GET /api/build` route looks up public LoLalytics Ranked Solo/Duo statistics for the selected champion, role, and rank filter. It checks the current patch, 14 days, and 30 days in order for each choice. For draft recommendations, it uses the general sample and up to five revealed champion and role pairs within the selected window. Unavailable matchups leave the general data and other matchup samples usable. The matchup picker can also request a single opponent. Riot Data Dragon supplies the patch version, current options, and artwork. CommunityDragon supplies item purchase limits extracted from League's game data.
+
+**Current game** searches OP.GG with the Riot ID and server you submit. The authenticated `POST /api/current-game` route reads the public in-game page and returns the published champions and bans for a complete Summoner’s Rift draft. OP.GG can withhold current-game information for players using Streamer Mode. DraftEdge uses only rosters OP.GG makes available and discards player identifiers before returning the draft. League can be closed during this lookup. [OP.GG’s data use guidance](https://help.op.gg/hc/en-us/articles/31091405109401-Can-I-use-OP-GG-data) · [OP.GG’s in-game privacy](https://help.op.gg/hc/en-us/articles/55948777310873-In-game-information-isn-t-showing-while-I-m-playing)
+
+Choose **Import match** in a Current game result to replace the draft board with its picks, bans, and role assignments. The searched champion is selected so you can compare alternatives. Import pauses League sync while you review the match. Choose **Resume live sync** to return to your League draft.
+
+Choose **Swap teams** beside Enemy team to review the draft from the other side. The champion in your role becomes the selected pick for that side, and the lanes and bans carry over. Swapping also pauses live sync.
 
 With the companion connected, choose a champion in League or inspect a DraftEdge recommendation to open **View build**. During champion select, including Practice Tool, **Apply** beside **Close** sends your current runes, stat shards, and recommended summoner spells to the paired companion through `POST /api/loadout`. The companion verifies the active session, checks the choices against League’s current rune trees, and verifies the temporary page and the spell slots after applying them. If League accepts the runes but the spells cannot be verified, DraftEdge reports that result. Older sites can still use `POST /api/runes`.
 
@@ -102,5 +108,7 @@ The installer smoke test requires a Windows account without the companion instal
 The GitHub Windows workflow runs these checks for `companion-v*` tags or manual runs. It uploads the portable ZIP, installer, and their SHA-256 files. To release, use a tag that matches the version in `companion/app.py` and attach all four files to the GitHub release. Both packages include the license texts and [Qt notices and corresponding source links](THIRD-PARTY-NOTICES.md). Publish the first installer on the latest stable release before deploying the website's direct installer link. For a prerelease, share its release page so testers can find the installer.
 
 `--headless`, `--port`, `--ready-file`, and `--ca-file` are test and development options. Ready files contain a local bridge token and belong in ignored temporary or build directories.
+
+To preview a simulated champion-select draft, start the website with `npm run dev`. Then run `python -m companion.tests.browser_fixture <snapshot.json> <ready.json>` and open the local preview URL from the ready file. The fixture accepts browser requests only from the local preview and its own loopback origin.
 
 Draft Lab is not endorsed by Riot Games and does not reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.

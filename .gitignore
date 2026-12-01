@@ -6,5 +6,8 @@ build/
 __pycache__/
 *.pyc
 riot-api-key.txt
+/worker/.dev.vars*
+/worker/.env*
+/worker/.wrangler/
 /data/matches.sqlite3
 /data/matches.sqlite3-*
