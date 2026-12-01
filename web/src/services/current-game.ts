@@ -1,7 +1,42 @@
-import { CURRENT_GAME_PATH, readCurrentGame } from '../../../shared/current-game';
+import { CURRENT_GAME_PATH, LEAGUE_SERVERS, parseRiotId, readCurrentGame } from '../../../shared/current-game';
 import { isRecord } from '../domain/types';
 import type { Roster } from '../domain/types';
 import { isLiveSite } from './site-location';
+
+const RECENT_SEARCHES = 'draftlab-current-game-recent-v1';
+const RECENT_LIMIT = 5;
+
+export type CurrentGameSearch = { riotId: string; platform: string };
+
+export function readRecentSearches(): CurrentGameSearch[] {
+  try {
+    const saved: unknown = JSON.parse(sessionStorage.getItem(RECENT_SEARCHES) ?? 'null');
+    if (Array.isArray(saved)) {
+      return saved.slice(0, RECENT_LIMIT).filter((entry): entry is CurrentGameSearch =>
+        isRecord(entry) && typeof entry.riotId === 'string' && parseRiotId(entry.riotId) !== null &&
+        LEAGUE_SERVERS.some(([server]) => server === entry.platform));
+    }
+  } catch {
+    // Search remains available when storage is disabled.
+  }
+  return [];
+}
+
+export function writeRecentSearches(searches: CurrentGameSearch[]) {
+  try {
+    if (searches.length) sessionStorage.setItem(RECENT_SEARCHES, JSON.stringify(searches));
+    else sessionStorage.removeItem(RECENT_SEARCHES);
+  } catch {
+    // Keep the current dialog usable even when storage is disabled.
+  }
+}
+
+export function addRecentSearch(searches: CurrentGameSearch[], search: CurrentGameSearch) {
+  const riotId = search.riotId.toLowerCase();
+  return [search, ...searches.filter((entry) => (
+    entry.platform !== search.platform || entry.riotId.toLowerCase() !== riotId
+  ))].slice(0, RECENT_LIMIT);
+}
 
 export function currentGameEndpoint(page: URL) {
   if (page.protocol === 'http:' && page.hostname === '127.0.0.1')

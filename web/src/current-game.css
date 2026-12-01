@@ -63,6 +63,34 @@
   font-size: 12px;
 }
 
+.current-game-recent {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.current-game-recent-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px 12px;
+  margin-bottom: 8px;
+}
+
+.current-game-recent h3 { margin: 0; font-size: 13px; }
+.current-game-recent ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.current-game-recent li { min-width: 0; max-width: 100%; }
+.current-game-recent li button { text-align: left; overflow-wrap: anywhere; }
+.current-game-recent small { color: var(--muted); margin-left: 4px; }
+
 .current-game-review { margin-top: 20px; }
 
 .current-game-review-actions {

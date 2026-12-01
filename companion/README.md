@@ -70,6 +70,8 @@ The build overlay opens in the draft tab after League confirms your pick. The au
 
 **Current game** searches OP.GG with the Riot ID and server you submit. The authenticated `POST /api/current-game` route reads the public in-game page and returns the published champions and bans for a complete Summoner’s Rift draft. OP.GG can withhold current-game information for players using Streamer Mode. DraftEdge uses only rosters OP.GG makes available and discards player identifiers before returning the draft. League can be closed during this lookup. [OP.GG’s data use guidance](https://help.op.gg/hc/en-us/articles/31091405109401-Can-I-use-OP-GG-data) · [OP.GG’s in-game privacy](https://help.op.gg/hc/en-us/articles/55948777310873-In-game-information-isn-t-showing-while-I-m-playing)
 
+**Recent searches** keeps the last five Riot IDs and servers you submit in the current browser tab. Choose an entry to run it again using the selected lookup source. **Clear recent searches** removes the list.
+
 Choose **Import match** in a Current game result to replace the draft board with its picks, bans, and role assignments. The searched champion is selected so you can compare alternatives. Import pauses League sync while you review the match. Choose **Resume live sync** to return to your League draft.
 
 Choose **Swap teams** beside Enemy team to review the draft from the other side. The champion in your role becomes the selected pick for that side, and the lanes and bans carry over. Swapping also pauses live sync.

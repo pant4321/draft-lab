@@ -1,5 +1,62 @@
 import { expect, test } from '@playwright/test';
 
+test('recent searches repeat the stored Riot ID and server and can be cleared', async ({ page }) => {
+  const searches: unknown[] = [];
+  await page.route('http://127.0.0.1:8787/v1/current-game', async (route) => {
+    const headers = {
+      'access-control-allow-origin': 'http://127.0.0.1:8791',
+      'access-control-allow-headers': 'Content-Type',
+      'access-control-allow-methods': 'POST',
+    };
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers });
+      return;
+    }
+    searches.push(route.request().postDataJSON());
+    await route.fulfill({ status: 404, headers, json: { code: 'no_current_game' } });
+  });
+
+  await page.goto('/');
+  const open = page.getByRole('button', { name: 'Current game', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Current game' });
+  const recent = dialog.getByRole('region', { name: 'Recent searches' });
+  const riotId = dialog.getByRole('textbox', { name: 'Riot ID' });
+  const server = dialog.getByRole('combobox', { name: 'League server' });
+  const find = dialog.getByRole('button', { name: 'Find game' });
+  await open.click();
+  await dialog.getByRole('combobox', { name: 'Lookup source' }).selectOption('worker');
+  await riotId.fill('Example#TAG');
+  await server.selectOption('euw1');
+  await find.click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await server.selectOption('na1');
+  await find.click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await expect(recent.getByRole('listitem')).toHaveCount(2);
+
+  await page.reload();
+  await open.click();
+  await dialog.getByRole('combobox', { name: 'Lookup source' }).selectOption('worker');
+  expect(searches).toHaveLength(2);
+  const europe = recent.getByRole('button', { name: 'Example#TAG Europe West' });
+  await europe.click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  expect(searches).toEqual([
+    { riotId: 'Example#TAG', platform: 'euw1' },
+    { riotId: 'Example#TAG', platform: 'na1' },
+    { riotId: 'Example#TAG', platform: 'euw1' },
+  ]);
+  await expect(recent.getByRole('listitem')).toHaveCount(2);
+  await expect(recent.getByRole('listitem').first().getByRole('button')).toHaveAccessibleName('Example#TAG Europe West');
+  await expect(server).toHaveValue('euw1');
+
+  await recent.getByRole('button', { name: 'Clear recent searches' }).click();
+  await expect(recent).toHaveCount(0);
+  await page.reload();
+  await open.click();
+  await expect(recent).toHaveCount(0);
+});
+
 test('current game search reviews a lineup without changing the saved draft', async ({ page }) => {
   const game = { focus: 516, allies: [516, 64, 61, 51, 101], enemies: [887, 35, 103, 22, 267], bans: [111] };
   let lookups = 0;

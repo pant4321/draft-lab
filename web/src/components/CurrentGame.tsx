@@ -6,7 +6,10 @@ import { ROLE_NAMES, scoreCandidate } from '../domain/draft-math';
 import { assignTeamRoles } from '../domain/draft-roles';
 import { ROLES, SIDES, isRole } from '../domain/types';
 import type { Draft, Profiles, Role, Roster, Side, Slots } from '../domain/types';
-import { readCurrentGameResponse, requestWorkerCurrentGame } from '../services/current-game';
+import {
+  addRecentSearch, readCurrentGameResponse, readRecentSearches, requestWorkerCurrentGame, writeRecentSearches,
+} from '../services/current-game';
+import type { CurrentGameSearch } from '../services/current-game';
 import type { DatasetSelection } from '../services/datasets';
 import { ContributionBreakdown } from './Breakdown';
 import { Dialog, Portrait } from './shared';
@@ -159,16 +162,30 @@ export function CurrentGameDialog({ workerEndpoint, companionLookup, companionNe
   onImport: (draft: Draft, focus: number) => void;
 }) {
   const [game, setGame] = useState<CurrentGame | null>(null);
+  const [recentSearches, setRecentSearches] = useState(readRecentSearches);
   const [selectedSource, setSelectedSource] = useState<LookupSource | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const request = useRef<AbortController | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const serverSelect = useRef<HTMLSelectElement>(null);
   const source = selectedSource ?? 'companion';
   const canSearch = Boolean(source === 'companion' ? companionLookup : workerEndpoint);
 
   useEffect(() => () => request.current?.abort(), []);
+
+  function updateRecentSearches(next: CurrentGameSearch[]) {
+    setRecentSearches(next);
+    writeRecentSearches(next);
+  }
+
+  function repeatSearch({ riotId, platform }: CurrentGameSearch) {
+    if (!input.current || !serverSelect.current || !form.current) return;
+    input.current.value = riotId;
+    serverSelect.current.value = platform;
+    form.current.requestSubmit();
+  }
 
   function closeDialog() {
     request.current?.abort();
@@ -185,12 +202,15 @@ export function CurrentGameDialog({ workerEndpoint, companionLookup, companionNe
     event.preventDefault();
     if (request.current || !canSearch) return;
     const data = new FormData(event.currentTarget);
-    const query = String(data.get('riotId') ?? '').trim();
-    if (!parseRiotId(query)) {
+    const riotId = parseRiotId(String(data.get('riotId') ?? ''));
+    if (!riotId) {
       setError('Enter a full Riot ID in the format Name#TAG.');
       input.current?.focus();
       return;
     }
+    const query = riotId.join('#');
+    const platform = String(data.get('platform'));
+    updateRecentSearches(addRecentSearch(recentSearches, { riotId: query, platform }));
     const attempt = new AbortController();
     request.current = attempt;
     setSelectedSource(source);
@@ -198,7 +218,6 @@ export function CurrentGameDialog({ workerEndpoint, companionLookup, companionNe
     setGame(null);
     setLoading(true);
     try {
-      const platform = String(data.get('platform'));
       const response = source === 'companion'
         ? await companionLookup?.(query, platform, attempt.signal)
         : workerEndpoint ? await requestWorkerCurrentGame(workerEndpoint, query, platform, attempt.signal) : undefined;
@@ -247,7 +266,7 @@ export function CurrentGameDialog({ workerEndpoint, companionLookup, companionNe
         </label>
         <label>
           League server
-          <select name="platform">
+          <select name="platform" ref={serverSelect}>
             {LEAGUE_SERVERS.map(([server, , label]) => <option key={server} value={server}>{label}</option>)}
           </select>
         </label>
@@ -259,6 +278,30 @@ export function CurrentGameDialog({ workerEndpoint, companionLookup, companionNe
         }}>
           {companionNeedsUpdate ? 'Update Companion' : 'Connect Companion'}
         </button>}
+      {recentSearches.length > 0 && (
+        <section className="current-game-recent" aria-labelledby="current-game-recent-title">
+          <div className="current-game-recent-heading">
+            <h3 id="current-game-recent-title">Recent searches</h3>
+            <button type="button" className="ghost" onClick={() => {
+              updateRecentSearches([]);
+              input.current?.focus();
+            }}>Clear recent searches</button>
+          </div>
+          <ul>
+            {recentSearches.map((entry) => {
+              const server = LEAGUE_SERVERS.find(([id]) => id === entry.platform)?.[2];
+              return (
+                <li key={`${entry.platform}/${entry.riotId}`}>
+                  <button type="button" className="ghost" disabled={loading || !canSearch}
+                    onClick={() => repeatSearch(entry)}>
+                    {entry.riotId} <small>{server}</small>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
       {error && <p className="status" role="alert">{error}</p>}
       {game && <Review key={JSON.stringify(game)} game={game} roster={roster} selection={selection}
         onImport={(draft, focus) => {
