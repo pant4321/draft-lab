@@ -1,40 +1,40 @@
 # DraftEdge
 
-A free, open-source League of Legends draft assistant that scores champion synergy, lane and cross-role matchups, dynamic blindability, and champion-pool coverage.
+A free, open-source League of Legends draft assistant that scores champion synergy, lane and cross-role matchups, blindability, and champion-pool coverage.
 
 [Open DraftEdge](https://draftedge.website/) · [Download Windows Companion](https://github.com/pant4321/draft-lab/releases) · [Privacy](https://draftedge.website/privacy.html) · [Terms of Service](https://draftedge.website/terms.html)
 
 ## Features
 
-- **Draft Edge & Team Draft Edge:** Ranks candidate picks by sample-adjusted teammate synergy and enemy counter matchups across all five roles, with optional base win-rate weighting and full team-vs-team comparison.
-- **Dynamic Blindability:** Scores counterpick safety (`0–100`) against the enemy roles still open on the board using noise-corrected matchup spreads, updating live as opponents lock in.
-- **Pool Builder & Full-Draft Pool Analysis:** Save your champion pool per role, inspect pool-wide coverage against every open enemy threat, and surface **Suggested bans for your pool** targeting uncovered high-impact threats.
-- **Draft-Aware Builds:** Opens Ranked Solo/Duo runes, summoner spells, ability order, and item recommendations tailored to the revealed enemy lineup, with **Draft pick** / **Draft option** badges showing matchup sample support.
-- **Current Game Lookup:** Search an active Summoner's Rift match by Riot ID (`Name#TAG`) and server, import its picks and bans onto the draft board, or swap sides to review the draft from either perspective.
-- **Windows Companion (Optional):** Connects locally to the League client during champion select to sync revealed picks, bans, and hovers automatically, and applies selected runes and summoner spells to a temporary League rune page in one click. See [companion/README.md](companion/README.md).
+- **Draft Edge & Team Draft Edge** rank candidate picks and full five-player lineups using sample-adjusted teammate synergy and enemy matchups, with optional base win-rate weighting.
+- **Blindability** scores counterpick safety (`0–100`) against the enemy roles still open on the board and updates as opponents lock in.
+- **Your pool** saves preferred champions per role, checks coverage against open enemy roles, and lists up to five **Suggested bans for your pool** for uncovered threats.
+- **Build recommendations** show Ranked Solo/Duo runes, summoner spells, ability order, and items for the revealed enemy draft, with **Draft pick** and **Draft option** badges showing matchup sample sizes.
+- **Current game** looks up an active Summoner's Rift match by Riot ID (`Name#TAG`) and server so you can import its picks and bans or swap sides to review either draft.
+- **Windows Companion (optional)** connects locally to the League client during champion select to sync revealed picks, bans, and hovers, and writes selected runes and summoner spells to a temporary League rune page when you click **Apply**. See [companion/README.md](companion/README.md).
 
-## Riot Games Policy & Game Integrity
+## Game integrity
 
-DraftEdge is designed to comply with Riot Games' Developer Policies and League of Legends Game Integrity standards:
+DraftEdge is built for pre-game drafting and stays within Riot Games' developer policies:
 
-- **Pre-game & draft phase only:** Recommendations use static, pre-game aggregated statistics. DraftEdge does not provide real-time in-game coaching, enemy cooldown trackers, jungle timers, or dynamic mid-game prescriptions.
-- **No hidden information:** Only publicly revealed champion-select picks, bans, and teammate hovers are read. Enemy roles are estimated from public role-distribution statistics—never hidden lobby data.
-- **No client memory reading or automation:** The optional Windows companion uses local HTTPS client endpoints only, never reads process memory, and only imports runes/spells on explicit user click (**Apply**).
-- **100% free & ad-free:** DraftEdge is completely free to use with no in-client or in-game advertisements, no gambling/betting, and no pay-to-win features.
-- **Official Riot API transition:** DraftEdge uses Riot Data Dragon for champion/item metadata and artwork, and is transitioning its ranked match statistics, player search, and active-game lookups (`league-v4`, `match-v5`, `account-v1`, `spectator-v5`) to Riot's official APIs upon Production key approval.
+- Uses static, pre-game aggregated statistics with no in-game coaching, cooldown trackers, or jungle timers.
+- Reads only revealed champion-select picks, bans, and teammate hovers. Enemy roles are estimated from public role pick rates rather than hidden lobby data.
+- Connects to the League client over local HTTPS endpoints only, reads no process memory, and applies runes or spells only when you click **Apply**.
+- Free to use with no ads or paid features.
+- Uses Riot Data Dragon for champion and item metadata and artwork, with active-game lookup (`spectator-v5`) supported via the Cloudflare Worker.
 
-## Scores and Data
+## Scores and data
 
-- **Draft edge:** Sample-adjusted synergy and counter contributions (`games / (games + 1,000)`) weighted by role multipliers in **Settings**. Optional **Include base WR** adds win rate above 50%.
-- **Team draft edge:** Compares both teams' synergy pairs and all cross-team matchups from each side's perspective.
-- **Blindability:** Dynamic `0–100` counterpick-safety percentile within your role across remaining open enemy roles, assuming deliberate counterpicking from an enemy pool.
-- **Rank & patch filters:** Switch between **All ranks** and **Emerald+** snapshots, or toggle individual patches in **Settings → Patches**.
+- **Draft edge:** sample-adjusted synergy and counter contributions (`games / (games + 1,000)`) weighted by role multipliers in **Settings**. **Include base WR** adds win rate above 50%.
+- **Team draft edge:** compares both teams' synergy pairs and all cross-team matchups from each side's perspective.
+- **Blindability:** `0–100` counterpick-safety percentile within your role across open enemy roles.
+- **Rank and patch filters:** switch between **All ranks** and **Emerald+** snapshots, or exclude individual patches under **Settings → Patches**.
 
 See [Scoring reference](docs/scoring.md), [Build recommendation approach](docs/build-recommendation-approach.md), [Data collection and updates](docs/data.md), and the [live dataset index](https://draftedge.website/data/datasets.json).
 
-## Run Locally
+## Run locally
 
-Requires Node 24+ and Python 3.10+ (plus access to the private dataset submodule for full snapshots).
+Requires Node 24+ and Python 3.10+, plus access to the private dataset submodule for full snapshots.
 
 ```sh
 git submodule update --init -- dist/data
@@ -44,12 +44,12 @@ npm run dev
 
 Open [http://127.0.0.1:8765/](http://127.0.0.1:8765/). Vite serves the React frontend in `web/` with the same staged public data used in production.
 
-- `web/src/domain/`: Draft state, scoring, blindability, and pool analysis.
-- `web/src/services/`: Dataset loading, browser storage, analytics, and companion/worker adapters.
-- `companion/`: Optional Windows PySide6 companion app and local bridge ([companion/README.md](companion/README.md)).
-- `worker/`: Cloudflare Worker for Riot `spectator-v5` Current Game lookups ([worker/README.md](worker/README.md)).
+- `web/src/domain/` holds draft state, scoring, blindability, and pool analysis.
+- `web/src/services/` holds dataset loading, browser storage, analytics, and companion/worker adapters.
+- `companion/` holds the optional Windows PySide6 companion app and local bridge ([companion/README.md](companion/README.md)).
+- `worker/` holds the Cloudflare Worker for Riot `spectator-v5` Current Game lookups ([worker/README.md](worker/README.md)).
 
-## Check and Publish
+## Check and publish
 
 ```sh
 npm run typecheck
@@ -66,7 +66,7 @@ Pushes to `main` check out the pinned datasets, run these checks, and deploy `bu
 
 When updating the website icon, refresh the `v` query for `favicon.ico` in HTML files and for `assets/draft-lab-mark.png` in the React header using the first 12 SHA-256 characters of each binary file.
 
-## License & Legal
+## License
 
 DraftEdge's original source code is licensed under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). Third-party assets and dependencies retain their own terms.
 
