@@ -278,31 +278,66 @@ footer{display:grid;justify-content:stretch;gap:9px;font-size:10px}
 
 .spread-role-risks{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 10px;font-size:11px;color:var(--muted)}
 .spread-role-risks span{padding:4px 6px;border:1px solid var(--line);border-radius:4px}
-#pool-picker{width:min(730px,94vw);max-height:calc(100dvh - 32px)}
-.pool-analysis{margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:#132023}
+#pool-picker{width:min(1030px,calc(100vw - 28px));height:min(750px,calc(100dvh - 28px));max-height:calc(100dvh - 28px)}
+#pool-picker[open]{display:flex;flex-direction:column}
+#pool-picker>.picker-head,#pool-picker>.pool-selected,#pool-picker>.pool-footer{flex-shrink:0}
+#pool-picker>.picker-head{margin-bottom:10px}
+.pool-workspace{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:16px;flex:1;min-height:0}
+.pool-champions{display:flex;flex-direction:column;min-width:0;min-height:0}
+#pool-search{flex-shrink:0}
+#pool-list{max-height:none;min-height:0;align-content:start;grid-template-columns:repeat(3,minmax(0,1fr));overscroll-behavior:contain}
+.pool-mobile-nav{display:none}
+.pool-analysis{min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:#132023}
+.pool-analysis-empty{margin:10px 0 0;color:var(--muted);font-size:12px;line-height:1.5}
+.pool-analysis-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.pool-analysis-header h3{margin:0;font:600 15px 'Space Grotesk',sans-serif}
 .pool-analysis summary{cursor:pointer;color:var(--green);font-size:13px;font-weight:600}
 .pool-analysis-metrics,.pool-gaps,.pool-additions{display:grid;gap:7px}
-.pool-gaps,.pool-additions{grid-template-columns:repeat(3,minmax(0,1fr))}
-.pool-analysis-metrics{grid-template-columns:repeat(4,minmax(0,1fr));margin:10px 0 0}
+.pool-additions,.pool-gaps{grid-template-columns:1fr;gap:4px}
+.pool-analysis-metrics{grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0 0}
 .pool-analysis-metrics>div{padding:8px 9px;border-radius:5px;background:#1c2b2a}
 .pool-analysis-metrics dt,.pool-gaps small,.pool-redundant small{color:var(--muted);font-size:11px}
 .pool-analysis-metrics dd{margin:4px 0 0;color:var(--text);font:600 16px 'Space Grotesk',sans-serif}
-.pool-analysis-metrics dd.positive{color:var(--green)}
-.pool-analysis-metrics dd.negative{color:var(--red)}
 .pool-analysis-metrics dd span{color:var(--muted);font-size:11px;font-weight:400}
 .pool-analysis-warn{margin:8px 0 0;color:var(--gold);font-size:11px}
 .pool-analysis-block{margin-top:11px}
 .pool-analysis-block h3{margin:0 0 6px;color:var(--text);font-size:12px;font-weight:600}
 .pool-analysis-block ul{margin:0;padding:0;list-style:none}
 .pool-gaps li,.pool-addition-chip{display:flex;align-items:center;gap:7px;min-width:0;font-size:12px;text-align:left}
-.pool-gaps li{padding:5px 0}
+.pool-gaps li{padding:3px 1px}
 .pool-gaps img,.pool-addition-chip img{width:27px;height:27px;flex-shrink:0;border-radius:4px}
 .pool-gaps span,.pool-addition-chip span{min-width:0;overflow-wrap:anywhere}
 .pool-gaps small,.pool-addition-chip small{display:block;margin-top:2px;line-height:1.25}
 .pool-gaps strong{margin-left:auto;white-space:nowrap;font-size:11px}
-.pool-redundant{display:grid;gap:4px;font-size:12px}
-.pool-addition-chip{color:var(--text);border:1px solid #3c554b;background:#1b2d27;padding:7px;border-radius:5px}
+.pool-redundant{display:grid;gap:4px;margin:7px 0 0;padding:0;list-style:none;font-size:12px}
+.pool-addition-chip{color:var(--text);border:1px solid #3c554b;background:#1b2d27;padding:6px 8px;border-radius:5px}
+.pool-addition-reason{color:var(--muted);font-size:11px}
 .pool-addition-chip:hover{border-color:var(--green);background:#253a31}
-.pool-addition-icon{margin-left:auto;color:var(--green);font-size:17px}
-@media(min-width:621px) and (min-height:650px){#pool-picker[open]{display:flex;flex-direction:column}#pool-picker> :not(#pool-list){flex-shrink:0}#pool-list:not(:empty){min-height:92px}}
-@media(max-width:620px){.pool-gaps,.pool-additions{grid-template-columns:1fr}.pool-analysis{padding:10px}.pool-analysis-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.pool-analysis-metrics>div{padding:7px}.pool-analysis-metrics dd{font-size:14px}#pool-list{max-height:none}}
+.pool-addition-delta{margin-left:auto;white-space:nowrap;font-size:11px}
+.pool-addition-icon{color:var(--green);font-size:17px}
+.pool-scope,.pool-mobile-nav{gap:3px;padding:3px;border:1px solid var(--line);border-radius:6px;background:#152223}
+.pool-scope{display:inline-flex}
+.pool-scope button,.pool-mobile-nav button{border:0;border-radius:4px;background:transparent;padding:6px 11px;color:var(--muted);font-size:12px}
+.pool-scope button:hover,.pool-mobile-nav button:hover{color:var(--text)}
+.pool-scope button[aria-pressed=true],.pool-mobile-nav button[aria-pressed=true]{background:#2b4538;color:var(--green)}
+.pool-analysis-details{margin-top:10px;padding-top:9px;border-top:1px solid var(--line)}
+.pool-analysis-details summary{color:var(--muted);font-size:12px}
+.pool-analysis-details table{width:100%;margin-top:8px;border-collapse:collapse;font-size:11px;text-align:left}
+.pool-analysis-details th,.pool-analysis-details td{padding:5px 4px;border-bottom:1px solid var(--line)}
+.pool-analysis-details th[scope=row]{font-weight:400}
+.pool-analysis-details th:not(:first-child),.pool-analysis-details td{text-align:right}
+.pool-analysis-details p{margin:8px 0 0;color:var(--muted);font-size:11px;line-height:1.4}
+.pool-role-coverage{display:inline-flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.pool-role-track{display:block;width:clamp(24px,5vw,60px);height:4px;border-radius:3px;background:#2e4542}
+.pool-role-track span{display:block;height:100%;border-radius:inherit;background:var(--green)}
+@media(min-width:1060px){#pool-list{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:759px){
+  .pool-mobile-nav{display:flex;flex-shrink:0;margin-bottom:10px}
+  .pool-mobile-nav button{flex:1}
+  .pool-workspace{grid-template-columns:minmax(0,1fr)}
+  .pool-workspace[data-pane=champions] .pool-analysis,.pool-workspace[data-pane=analysis] .pool-champions{display:none}
+  .pool-analysis{padding:10px}
+  .pool-analysis-metrics>div{padding:7px}
+  .pool-analysis-metrics dd{font-size:14px}
+}
+@media(pointer:coarse){.pool-scope button,.pool-mobile-nav button,.pool-analysis-details summary{min-height:44px}}

@@ -41,13 +41,19 @@ test('pool coverage suggests a champion and adds them to the saved pool', async 
   const additions = pool.getByRole('region', { name: 'Best additions' });
   const suggestion = additions.getByRole('button').first();
   await expect(suggestion).toBeVisible();
+  await expect(suggestion).toHaveAccessibleDescription(/^Helps (against|with) /);
   const name = (await suggestion.getAttribute('aria-label'))?.match(/^Add (.+) to your pool$/)?.[1];
   expect(name).toBeTruthy();
   await page.setViewportSize({ width: 390, height: 700 });
+  await expect(search).toBeVisible();
+  await expect(additions).toBeHidden();
+  await pool.getByRole('button', { name: 'Analysis', exact: true }).click();
+  await expect(search).toBeHidden();
   await suggestion.click();
   await pool.getByRole('button', { name: 'Close champion pool' }).click();
   await page.reload();
   await page.getByRole('button', { name: 'Edit your champion pool' }).click();
+  await pool.getByRole('button', { name: 'Champions', exact: true }).click();
   await expect(pool.getByRole('button', {
     name: `Remove ${name} from your Jungle pool`, exact: true, pressed: true,
   })).toBeVisible();
@@ -63,6 +69,49 @@ test('counter risk follows open enemy roles and clears for a complete enemy team
     await pick(page, page.getByRole('button', { name: `Choose enemy ${role}` }), champion);
   }
   await expect(amumu).toHaveText('—');
+});
+
+test('the pool opens on Full draft and keeps the same decisions available in Lane', async ({ page }) => {
+  await ready(page);
+  await page.getByRole('button', { name: 'Select Support role' }).click();
+  await page.getByRole('button', { name: 'Edit your champion pool' }).click();
+  const pool = page.getByRole('dialog', { name: 'Your Support pool' });
+  for (const champion of ['Nami', 'Milio']) {
+    await pool.getByRole('searchbox').fill(champion);
+    await pool.getByRole('button', { name: `Add ${champion} to your Support pool` }).click();
+  }
+  const lane = pool.getByRole('button', { name: 'Lane', exact: true });
+  const draft = pool.getByRole('button', { name: 'Full draft', exact: true });
+  const shared = pool.getByText('Shared weaknesses', { exact: true });
+  const sharedPair = pool.getByText(/Nami & Milio/);
+  await expect(draft).toHaveAttribute('aria-pressed', 'true');
+  await expect(pool.getByText('Draft coverage', { exact: true })).toBeVisible();
+  await expect(pool.getByText('Roles scored', { exact: true })).toHaveCount(0);
+  await expect(shared).toBeVisible();
+  await expect(sharedPair).toBeHidden();
+
+  await page.setViewportSize({ width: 390, height: 700 });
+  await pool.getByRole('button', { name: 'Analysis', exact: true }).click();
+  const additions = pool.getByRole('region', { name: 'Best additions' });
+  const gaps = pool.getByRole('region', { name: 'Biggest gaps' });
+  await expect(additions.getByText(/^Helps (against|with) /).first()).toBeVisible();
+  await expect(gaps).toBeVisible();
+  await expect(pool.getByRole('table')).toHaveCount(0);
+  await pool.getByText('Coverage details', { exact: true }).click();
+  await expect(pool.getByRole('table').getByRole('rowheader')).toHaveCount(9);
+  await shared.click();
+  await expect(sharedPair).toBeVisible();
+
+  await lane.click();
+  await expect(pool.getByRole('table')).toHaveCount(0);
+  await expect(pool.getByText('Lane coverage', { exact: true })).toBeVisible();
+  await expect(pool.getByText('Best blind pick', { exact: true })).toBeVisible();
+  await expect(additions).toBeVisible();
+  await expect(gaps).toBeVisible();
+  await expect(sharedPair).toBeVisible();
+  await pool.getByRole('button', { name: 'Close champion pool' }).click();
+  await page.getByRole('button', { name: 'Edit your champion pool' }).click();
+  await expect(draft).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('enemy draft edge updates with picks and an enemy role load failure leaves the allied score available', async ({ page }) => {

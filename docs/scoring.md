@@ -71,14 +71,15 @@ Open **Suggested bans for your pool** beside **+ Add ban** at any point in the d
 
 ## Pool coverage and redundancy
 
-Inside **Your pool**, DraftEdge evaluates your saved champions for the active role across common in-lane opponents (`≥ 0.5%` pick share, `≥ 100` games, excluding mirror matchups):
+**Your pool** shows the champion picker alongside the analysis on desktop. On phones, use **Champions** to edit the pool and **Analysis** to review it. Analysis opens on **Full draft**. Switch to **Lane** to focus on the direct enemy role. Both views consider common picks (`≥ 0.5%` pick share, `≥ 100` games, excluding mirror matchups) and show the same sections:
 
-- **Lane coverage** measures the share of qualifying opponents’ pick rate where your best pool pick is even or favored (`≥ 0.0 pp`), capped at `99%` whenever any gap remains. Opponents with no qualifying pool matchup are omitted.
-- **Avg. best lane** is the pick-rate-weighted average sample-adjusted matchup delta of your best available pool answer in lane.
+- **Coverage** measures the share of qualifying matchups where your best pool pick is even or favored (`≥ 0.0 pp`), capped at `99%` whenever any gap remains. Picks with no qualifying pool matchup are omitted.
 - **Best blind pick** is the highest pre-draft Blindability score in your pool. A score below `50/100` is below the role median.
-- **Hardest matchups** shows the highest-priority lane gaps below `0.0 pp` and your best pool answer to each.
-- **Shared weaknesses** flags pairs of pool champions with pick-rate-weighted correlation `r ≥ 0.55` across available enemy matchup and ally synergy groups and at least two shared bad pairings (`< −1.0 pp`). The same champion can count in separate ally, enemy, or role matchups.
-- **Best additions** ranks unowned role champions by how much weighted downside they remove from your pool's lane gaps.
+- **Biggest gaps** shows up to three high-priority gaps below `0.0 pp` and your best pool answer to each. Full draft shows one each for lane, other enemies, and allies when available.
+- Open **Shared weaknesses** in either view to see pairs of pool champions with pick-rate-weighted correlation `r ≥ 0.55` across available enemy matchup and ally synergy groups and at least two shared bad pairings (`< −1.0 pp`). The same champion can count in separate ally, enemy, or role matchups.
+- **Best additions** ranks champions outside your pool by how much weighted downside they remove in the selected view. Each suggestion names the opponent or teammate who contributes most to that improvement.
+
+Full draft includes five enemy roles and four allied roles. The direct enemy lane has weight `1.0` and each other role has weight `0.5`. Each pairing can have a different best champion in your pool, so the score describes your options across drafts. Open **Coverage details** to see the share of eligible common picks with qualifying data for each role. A role needs at least five qualifying champions and 80% of eligible common pick share to contribute to Full draft scoring. In Lane, **Coverage details** shows the pick-rate-weighted average matchup delta of your best lane answer.
 
 ## Spread graphs
 

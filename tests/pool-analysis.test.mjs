@@ -4,6 +4,38 @@ import { analyzePool } from '../web/src/domain/pool-analysis.ts';
 import { roleBlindability } from '../web/src/domain/blindability.ts';
 import { ROLES } from '../web/src/domain/types.ts';
 
+test('full-draft coverage weights lane twice as much and excludes poorly sampled roles', () => {
+  const champions = [1, 2, 3, 4, 5].map((id) => makeChamp(id, 20));
+  for (const id of [6, 7, 8]) champions.push({ id, roles: { top: { pickRate: 20 } } });
+  const pairs = (first) => Object.fromEntries([first, 1, 1, 1, 1].map((delta, index) => [index + 1, [delta, 10000, 0.5]]));
+  const profiles = {
+    10: { id: 10, role: 'jungle', enemy: { jungle: pairs(1), middle: pairs(-3), top: pairs(-8) }, ally: { bottom: pairs(-2) } },
+    11: { id: 11, role: 'jungle', enemy: { jungle: pairs(1), middle: pairs(2), top: pairs(1) }, ally: { bottom: pairs(2) } },
+    12: { id: 12, role: 'jungle', enemy: { top: pairs(4) } },
+  };
+  const options = { priorGames: 0, includeFullDraft: true };
+  const result = analyzePool('jungle', profiles, [10], champions, {}, options);
+  const draft = result.fullDraft;
+  assert.equal(result.coveredPercent, 100);
+  assert.deepEqual(result.recommendedAdditions, []);
+  assert.equal(draft.coveredPercent, 90); // (100 + 0.5 × 80 + 0.5 × 80) / 2.
+  assert.equal(draft.slots.filter((slot) => slot.coveredPercent !== null).length, 3);
+  assert.equal(draft.slots.length, 9);
+  const top = draft.slots.find((slot) => slot.kind === 'enemy' && slot.role === 'top');
+  near(top.measuredShare, 0.625);
+  assert.equal(top.coveredPercent, null);
+  assert.deepEqual(draft.hardestPairings.map(({ group, hole }) => [group, hole.role]), [
+    ['Other enemies', 'middle'], ['Allies', 'bottom'],
+  ]);
+  assert.deepEqual(draft.recommendedAdditions.map((item) => item.id), [11]);
+  near(draft.recommendedAdditions[0].downsideRelief, 0.25);
+  assert.equal(draft.recommendedAdditions[0].holesFixed, 2);
+  assert.deepEqual(draft.recommendedAdditions[0].mainGap, {
+    id: 1, kind: 'enemy', role: 'middle', adjusted: 2,
+  });
+  assert.equal(analyzePool('jungle', profiles, [10], champions).fullDraft, null);
+});
+
 const near = (a, b, eps = 1e-6) =>
   assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 
