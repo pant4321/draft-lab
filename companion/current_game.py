@@ -10,6 +10,8 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from companion.provider_hosts import CURRENT_GAME_HOST
+
 
 REGIONS = {
     "na1": "na", "euw1": "euw", "eun1": "eune", "kr": "kr", "br1": "br", "jp1": "jp",
@@ -129,13 +131,15 @@ def published_draft(html, name, tag):
 
 def find_live_game(name, tag, region):
     global _retry_at
+    if not CURRENT_GAME_HOST:
+        raise LookupErrorCode("unavailable", 502)
     if not _lookup.acquire(blocking=False):
         raise LookupErrorCode("rate_limited", 429)
     try:
         if time.monotonic() < _retry_at:
             raise LookupErrorCode("rate_limited", 429)
         slug = quote(f"{name}-{tag}", safe="")
-        request = Request(f"https://op.gg/lol/summoners/{region}/{slug}/ingame", headers={
+        request = Request(f"https://{CURRENT_GAME_HOST}/lol/summoners/{region}/{slug}/ingame", headers={
             "User-Agent": "DraftEdge-Companion/1.0", "Accept": "text/html",
         })
         try:

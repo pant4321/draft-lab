@@ -92,6 +92,8 @@ Version 0.1.1 was checked in a live custom champion-select session: four allied 
 
 On Windows with Python 3.10+, Node 24+, Inno Setup 7, and access to the private dataset submodule:
 
+Set `DRAFTEDGE_BUILD_HOST` and `DRAFTEDGE_CURRENT_GAME_HOST` in the shell before building or running from source. Each takes a DNS hostname without a scheme or path. Source development can omit either variable when its lookup is unnecessary. The GitHub Windows workflow reads the corresponding Actions repository variables and packages them with the executable, so installed users do not need to set anything.
+
 ```
 git submodule update --init -- dist/data
 npm ci

@@ -1,7 +1,8 @@
 import json
 import unittest
+from unittest.mock import patch
 
-from companion.current_game import parse_lookup, published_draft
+from companion.current_game import LookupErrorCode, find_live_game, parse_lookup, published_draft
 
 
 def live_game():
@@ -27,6 +28,27 @@ def page(data):
 
 
 class CurrentGameTests(unittest.TestCase):
+    def test_explicit_lookup_uses_configured_https_host(self):
+        with (
+            patch("companion.current_game.CURRENT_GAME_HOST", "live.example.test"),
+            patch("companion.current_game.build_opener") as opener,
+        ):
+            open_url = opener.return_value.open
+            open_url.return_value.__enter__.return_value.read.return_value = page(live_game()).encode()
+            self.assertEqual(find_live_game("Example", "NA1", "na")["focus"], 7)
+        self.assertEqual(open_url.call_args.args[0].full_url,
+                         "https://live.example.test/lol/summoners/na/Example-NA1/ingame")
+
+    def test_unconfigured_lookup_stops_before_network_requests(self):
+        with (
+            patch("companion.current_game.CURRENT_GAME_HOST", None),
+            patch("companion.current_game.build_opener") as opener,
+            self.assertRaises(LookupErrorCode) as error,
+        ):
+            find_live_game("Example", "NA1", "na")
+        self.assertEqual((error.exception.code, error.exception.status), ("unavailable", 502))
+        opener.assert_not_called()
+
     def test_public_page_retains_only_champions_and_bans_from_the_requested_side(self):
         data = published_draft(page(live_game()), "example", "na1")
         self.assertEqual(data, {"focus": 7, "allies": [6, 7, 8, 9, 10],

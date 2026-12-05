@@ -5,10 +5,32 @@ from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
 
 from companion.build_catalog import BuildCatalog, purchase_limits
-from companion.champion_builds import API, NO_BOOTS, draft_build, fetch_build, get_build, parse_build
+from companion.champion_builds import NO_BOOTS, draft_build, fetch_build, get_build, parse_build
+
+
+BUILD_HOST = "builds.example.test"
+API = f"https://{BUILD_HOST}/mega/"
 
 
 class ChampionBuildTests(unittest.TestCase):
+    def setUp(self):
+        host = patch("companion.champion_builds.BUILD_HOST", BUILD_HOST)
+        host.start()
+        self.addCleanup(host.stop)
+        fetch_build.cache_clear()
+        self.addCleanup(fetch_build.cache_clear)
+
+    def test_unconfigured_build_lookup_stops_before_network_requests(self):
+        with (
+            patch("companion.champion_builds.BUILD_HOST", None),
+            patch("companion.champion_builds.current_version") as version,
+            patch("companion.champion_builds.urlopen") as open_url,
+        ):
+            self.assertIsNone(get_build("ahri", 103, "middle", "all"))
+            self.assertIsNone(fetch_build("ahri", 103, "middle", "all", -1))
+        version.assert_not_called()
+        open_url.assert_not_called()
+
     def test_selects_high_sample_items_and_preserves_ability_level_sequence(self):
         payload = {
             "header": {"cid": 103, "lane": "middle", "patch": "30", "wr": 51.4, "n": 3200},
@@ -27,7 +49,9 @@ class ChampionBuildTests(unittest.TestCase):
             response.geturl.return_value = API
             response.read.return_value = json.dumps(payload).encode()
             build = fetch_build("ahri", 103, "middle", "emerald_plus", -1)
-            query = parse_qs(urlsplit(open_url.call_args.args[0].full_url).query)
+            url = urlsplit(open_url.call_args.args[0].full_url)
+            query = parse_qs(url.query)
+        self.assertEqual((url.scheme, url.netloc, url.path), ("https", BUILD_HOST, "/mega/"))
         self.assertEqual(query["ep"], ["build-full"])
         self.assertEqual(query["patch"], ["30"])
         self.assertEqual(query["tier"], ["emerald_plus"])
