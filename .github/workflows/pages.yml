@@ -39,6 +39,9 @@ jobs:
         run: python -m unittest discover -s companion/tests
       - name: Test patch aggregation
         run: python -m unittest discover -s tests/python
+      - name: Test private Riot collector
+        working-directory: dist/data
+        run: python -m unittest discover -s tests
       - name: Stage public site and combined dataset
         run: npm run build
         env:

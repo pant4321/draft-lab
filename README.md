@@ -59,6 +59,7 @@ npm run typecheck
 npm test
 python -m unittest discover -s companion/tests
 python -m unittest discover -s tests/python
+(cd dist/data && python -m unittest discover -s tests)
 npx playwright install chromium
 npm run build
 npm run test:e2e
