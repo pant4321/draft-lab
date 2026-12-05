@@ -45,6 +45,7 @@ export function Explanations() {
           <span>
             <a href="mailto:contact@draftedge.website">Contact</a> ·{' '}
             <a href="privacy.html">Privacy</a> ·{' '}
+            <a href="terms.html">Terms</a> ·{' '}
             <a href={import.meta.env.VITE_DRAFTEDGE_SOURCE_URL}>Source</a> ·{' '}
             <a href="license.txt">License</a>
           </span>

@@ -113,4 +113,4 @@ The GitHub Windows workflow runs these checks for `companion-v*` tags or manual 
 
 To preview a simulated champion-select draft, start the website with `npm run dev`. Then run `python -m companion.tests.browser_fixture <snapshot.json> <ready.json>` and open the local preview URL from the ready file. The fixture accepts browser requests only from the local preview and its own loopback origin.
 
-Draft Lab is not endorsed by Riot Games and does not reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+DraftEdge isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
