@@ -19,25 +19,25 @@
   <h1>Privacy Policy</h1>
   <p class="meta">Last updated: December 4, 2026</p>
 
-  <p>DraftEdge is a free League of Legends draft assistant. This policy explains what information is stored in your browser, processed by the optional Windows companion, or handled when you look up games and match statistics.</p>
+  <p>This page explains what DraftEdge saves in your browser, what the optional Windows companion reads locally, and what external services are contacted.</p>
 
-  <h2>Saved in your browser</h2>
-  <p>Your drafts, champion pools, role weights, patch selections, and Flash position preference are stored locally in your browser. After you connect to DraftEdge Companion, your browser saves a short-lived reconnect key for this site so a new tab can reconnect on the same PC; that key expires when the companion quits. Recent Current Game searches keep the last five Riot IDs and servers in your tab's session storage until you close the tab or choose <strong>Clear recent searches</strong>.</p>
+  <h2>Browser storage</h2>
+  <p>Drafts, champion pools, role weights, patch filters, and your Flash position preference are saved locally in your browser. After you connect to DraftEdge Companion, your browser saves a short-lived reconnect key so a new tab on the same PC can reconnect while the companion is running. Recent Current Game searches keep the last five Riot IDs and servers in tab session storage until you close the tab or click <strong>Clear recent searches</strong>.</p>
 
-  <h2>Windows Companion &amp; local League client</h2>
-  <p>When running on your PC, DraftEdge Companion reads local champion-select and match-start endpoints from the League client and sends only champion identifiers, role assignments, and draft state directly to your browser tab over a local loopback connection. League client credentials stay in memory on your device and are never written to settings, logs, or remote servers. If you click <strong>Apply</strong> in champion select, the companion writes your chosen runes, stat shards, and summoner spells to a temporary League rune page.</p>
+  <h2>Windows companion</h2>
+  <p>When running on your PC, DraftEdge Companion reads local League client endpoints for champion select and match start and sends only champion identifiers, role assignments, and draft state to your browser tab over a local loopback connection. League client credentials stay in memory on your PC and are never written to settings, logs, or remote servers. If you click <strong>Apply</strong> in champion select, the companion writes your chosen runes, stat shards, and summoner spells to a temporary League rune page.</p>
 
   <h2>Current game lookups</h2>
-  <p>When you search an active match using <strong>Riot API</strong>, DraftEdge sends the Riot ID and server you entered through its Cloudflare-hosted lookup service, which processes your IP address solely to enforce rate limits and discards the lookup after returning the public draft roster. DraftEdge discards the match review when you close the dialog unless you choose <strong>Import match</strong> to save the draft locally in your browser.</p>
+  <p>When you search an active match using <strong>Riot API</strong>, DraftEdge sends the Riot ID and server you entered through its Cloudflare Worker, which uses your IP address for rate limiting and discards the lookup after returning the draft roster. DraftEdge discards the match review when you close the dialog unless you choose <strong>Import match</strong> to save it as a draft in your browser.</p>
 
-  <h2>Ranked match data &amp; game assets</h2>
-  <p>DraftEdge uses aggregated ranked draft and build statistics, and loads static game metadata, icons, and item purchase rules from Riot Data Dragon and CommunityDragon. When viewing builds through the companion, build statistics are requested for the selected champion, role, rank filter, and revealed opposing matchups. Where Riot Games APIs are used, internal API identifiers are kept server-side.</p>
+  <h2>Match data and game assets</h2>
+  <p>DraftEdge uses aggregated ranked draft and build statistics and loads champion metadata, icons, and item purchase rules from Riot Data Dragon and CommunityDragon. When viewing builds through the companion, build statistics are requested for the selected champion, role, rank filter, and revealed opposing matchups. Where Riot Games APIs are used, internal API identifiers stay server-side.</p>
 
-  <h2>Analytics &amp; cookies</h2>
-  <p>DraftEdge uses Google Analytics on the main web app to measure aggregate page visits. Google receives standard browser and device metadata and may set analytics cookies. Tracking strips URL queries, connection tokens, draft picks, champion pools, and searches. Enhanced measurement, Google Signals, and advertising personalization are disabled, and Analytics is skipped if your browser sends a Global Privacy Control (GPC) signal. See <a href="https://policies.google.com/technologies/partner-sites">how Google uses information from sites that use its services</a>.</p>
+  <h2>Analytics and cookies</h2>
+  <p>DraftEdge uses Google Analytics on the main web app to measure aggregate page visits. Google receives standard browser and device metadata and may set analytics cookies. Tracking strips URL queries, connection tokens, draft picks, champion pools, and searches. Enhanced measurement, Google Signals, and advertising personalization are disabled, and Analytics is skipped when your browser sends a Global Privacy Control (GPC) signal. See <a href="https://policies.google.com/technologies/partner-sites">how Google uses information from sites that use its services</a>.</p>
 
   <h2>Contact</h2>
-  <p>Questions or removal requests can be sent to <a href="mailto:contact@draftedge.website">contact@draftedge.website</a>. See also our <a href="terms.html">Terms of Service</a>.</p>
+  <p>Questions or removal requests can be sent to <a href="mailto:contact@draftedge.website">contact@draftedge.website</a>. See also the <a href="terms.html">Terms of Service</a>.</p>
 
   <p class="legal">DraftEdge isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
 </body>
