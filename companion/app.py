@@ -186,7 +186,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
             try:
                 build = get_build(*query)
             except (OSError, ValueError, RecursionError):
-                self.send_json({"error": "LoLalytics build data is unavailable."}, 502)
+                self.send_json({"error": "Build data is unavailable."}, 502)
                 return
             self.send_json({"build": build})
             return

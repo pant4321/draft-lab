@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import shutil
 
-from scripts.patch_data import (ALL_RANKS, EMERALD_DATASET, EMERALD_RANK, FILES, digest,
+from scripts.patch_data import (ALL_RANKS, EMERALD_DATASET, EMERALD_RANK, FILES, ROLES, digest,
                                 read_snapshot, validate_scope, write_json)
 
 PUBLIC_DATASETS = {
@@ -79,11 +79,23 @@ def build_pages(source, destination, *, static_source=None):
     public_entries = []
     for entry, directory, catalog in datasets:
         (published_data / directory).mkdir(parents=True)
-        for name in FILES:
-            shutil.copyfile(source_data / directory / name, published_data / directory / name)
+        write_json(
+            published_data / directory / 'catalog.json',
+            {key: value for key, value in catalog.items() if key != 'source'},
+        )
+        for role in ROLES:
+            profiles = json.loads((source_data / directory / f'{role}.json').read_text(encoding='utf-8'))['profiles']
+            write_json(
+                published_data / directory / f'{role}.json',
+                {'profiles': {
+                    champion: {key: value for key, value in profile.items() if key != 'sources'}
+                    for champion, profile in profiles.items()
+                }},
+            )
         inputs = [publish_patch_input(source, published_data, entry['id'], component, catalog['rank'], catalog['source'])
                   for component in catalog['components']]
-        public_entries.append({**entry, 'patchInputs': inputs})
+        published_files = {name: digest((published_data / directory / name).read_bytes()) for name in FILES}
+        public_entries.append({**entry, 'files': published_files, 'patchInputs': inputs})
     write_json(published_data / 'datasets.json', {
         'schemaVersion': index['schemaVersion'], 'default': index['default'],
         'datasets': public_entries,

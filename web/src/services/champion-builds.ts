@@ -107,7 +107,7 @@ export async function loadChampionBuild(query: string, signal: AbortSignal) {
   const params = new URLSearchParams(query);
   if (!session.draftBuilds) params.delete('draft');
   const response = await fetch(`http://127.0.0.1:${session.port}/api/build?${params}`, init);
-  if (!response.ok) throw Error('LoLalytics build data is temporarily unavailable.');
+  if (!response.ok) throw Error('Build data is temporarily unavailable.');
   const { build } = await response.json() as { build: ChampionBuild | null };
   return build;
 }

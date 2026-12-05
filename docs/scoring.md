@@ -93,7 +93,7 @@ These additive, observational scores rank draft fit. Pair samples overlap and ef
 
 ## Build recommendations
 
-Each build choice uses the shortest comparable LoLalytics Ranked Solo/Duo window for the champion, role, and selected rank. Try the current patch, then 14 days and 30 days. Early choices prefer direct lane coverage when the lane matchup is known. The all-matchups sample and its opponent comparisons share a window.
+Each build choice uses the shortest comparable Ranked Solo/Duo window for the champion, role, and selected rank. Try the current patch, then 14 days and 30 days. Early choices prefer direct lane coverage when the lane matchup is known. The all-matchups sample and its opponent comparisons share a window.
 
 The most-picked eligible option is the usual choice. Each alternative starts from its general pick share and receives fixed role-weighted shifts against the usual choice. Opponent samples are compared against the rest of the same cohort, with shrinkage toward that remainder. A normalized modeled gain of at least 0.4 percentage points and evidence of increased own share and relative odds are required for a badge.
 

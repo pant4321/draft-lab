@@ -837,7 +837,7 @@ test('builds apply runes and spells together in champion select and remember the
   await expect(passive).toBeVisible();
   await expect(passive.getByRole('cell')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(passive.getByRole('cell')).toHaveCSS('border-top-width', '0px');
-  await expect(build.getByRole('link', { name: 'LoLalytics stats' })).toHaveCount(0);
+  await expect(build.getByRole('link')).toHaveCount(0);
   await expect(build.getByText('Game assets by Riot Data Dragon')).toHaveCount(0);
 
   await page.keyboard.press('Escape');

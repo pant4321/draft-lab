@@ -1,4 +1,4 @@
-"""Read a draft from OP.GG's public in-game page."""
+"""Read a draft from a public in-game lookup page."""
 
 from html.parser import HTMLParser
 import json
@@ -68,7 +68,7 @@ def game_objects(html):
     parser.feed(html)
     parser.close()
     if not parser.chunks:
-        raise ValueError("OP.GG in-game data is unavailable.")
+        raise ValueError("In-game data is unavailable.")
     for line in "".join(parser.chunks).splitlines():
         _, _, payload = line.partition(":")
         if not payload.startswith(("[", "{")) or '"teamsData"' not in payload:
