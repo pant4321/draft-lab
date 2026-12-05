@@ -1,4 +1,4 @@
-"""Read public, role-specific build statistics from LoLalytics."""
+"""Read public, role-specific Ranked Solo/Duo build statistics."""
 
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
@@ -129,12 +129,12 @@ def parse_build(raw, champion_id, role, opponent=None, window=BUILD_WINDOW, tier
             or (tier is not None and header.get("tierId", tier) != tier)
             or (opponent and (str(header.get("vs")) != str(opponent[1]) or header.get("vsLane") != opponent[2]))
             or (not opponent and header.get("vs") not in (None, 0, ""))):
-        raise ValueError("Unexpected LoLalytics build response.")
+        raise ValueError("Unexpected build response.")
     if header.get("n") == 0:
         return None
     overall = stats(header.get("wr"), header.get("n"))
     if overall is None:
-        raise ValueError("Invalid LoLalytics build statistics.")
+        raise ValueError("Invalid build statistics.")
 
     pages = []
     for kind in ("pick", "win"):
@@ -367,12 +367,12 @@ def fetch_build(slug, champion_id, role, tier, _cache_period, opponent=None, win
         with urlopen(request, timeout=8) as response:
             final_url = urlsplit(response.geturl())
             if (final_url.scheme, final_url.netloc, final_url.path) != ("https", API_HOST, "/mega/"):
-                raise ValueError("Unexpected LoLalytics response URL.")
+                raise ValueError("Unexpected build response URL.")
             body = response.read(MAX_RESPONSE_BYTES + 1)
     except HTTPError as error:
         if error.code == 404:
             return None
         raise
     if len(body) > MAX_RESPONSE_BYTES:
-        raise ValueError("LoLalytics build response was too large.")
+        raise ValueError("Build response was too large.")
     return parse_build(json.loads(body), champion_id, role, opponent, window, tier)

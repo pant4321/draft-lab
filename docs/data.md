@@ -73,7 +73,7 @@ The rolling-window archive overlaps the patches and never enters the combined vi
 
 ## Sources and aggregation
 
-The collector saves enemy matchup and ally synergy snapshots from LoLalytics global ranked solo/duo. It validates patch, champion, role, queue, and cohort, and records provenance, response hashes, collection times, and the matching champion roster. The Emerald+ combined view uses its own patch snapshots and appears in the rank dropdown once its patch coverage matches All ranks.
+The collector saves enemy matchup and ally synergy snapshots for global ranked solo/duo. It validates patch, champion, role, queue, and cohort, and records provenance, response hashes, collection times, and the matching champion roster. The Emerald+ combined view uses its own patch snapshots and appears in the rank dropdown once its patch coverage matches All ranks.
 
 Candidate win rates are weighted by champion-role game counts. Each pair's normalized matchup delta and observed win rate are weighted by that pair's own game count. The rebuild sums game counts and uses them to recalculate role pick shares. Missing pairs stay missing. The snapshot contains rounded aggregate stats.
 

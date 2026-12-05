@@ -12,7 +12,7 @@ Expand a badge to see the usual choice, which opponents drove the change, how of
 
 ## Where the numbers come from
 
-DraftEdge uses LoLalytics Ranked Solo/Duo stats for the player’s champion, role, and selected rank setting. **All Ranks** and **Emerald+** each have their own samples. An **all-matchups** sample gives the usual build. An **opponent sample** describes how players built when one enemy champion was present in an assigned role. A single match can appear in several opponent samples.
+DraftEdge uses public Ranked Solo/Duo build stats for the player’s champion, role, and selected rank setting. **All Ranks** and **Emerald+** each have their own samples. An **all-matchups** sample gives the usual build. An **opponent sample** describes how players built when one enemy champion was present in an assigned role. A single match can appear in several opponent samples.
 
 For each decision, use the shortest supported window with enough comparable data. Try the **current patch**, then **14 days**, then **30 days**. Require 200 total recorded choices in the baseline and a comparable opponent sample of at least 200 when opponents are known. For a choice made before or during lane, require data for at least one known lane opponent before preferring the shorter window. For later choices, one qualifying opponent sample can be enough. Choose the window from coverage and total counts before evaluating individual options. Use the same window for the baseline and opponent comparisons. The overlay lists wider windows. It filters out choices unavailable on the current patch when the option catalog is available. Rolling windows can still include balance changes to an existing item or rune.
 
@@ -63,7 +63,7 @@ Show the observed game count for each choice and de-emphasize win rates for low-
 
 ## Data checks and test cases
 
-The live feed returned current-patch, 14-day, and 30-day data for Darius top versus Malphite top. It provides per-slot item counts and observed win rates. The rune breakdown gives overall primary and secondary rune counts. Individual rune swaps would need counts tied to the displayed page. For item compatibility, DraftEdge reads item group membership and maximum ownership from the current game data. [LoLalytics matchup example](https://lolalytics.com/lol/darius/vs/malphite/build/) · [Riot Data Dragon reference](https://developer.riotgames.com/docs/lol#data-dragon)
+The live feed returned current-patch, 14-day, and 30-day data for Darius top versus Malphite top. It provides per-slot item counts and observed win rates. The rune breakdown gives overall primary and secondary rune counts. Individual rune swaps would need counts tied to the displayed page. For item compatibility, DraftEdge reads item group membership and maximum ownership from the current game data. [Riot Data Dragon reference](https://developer.riotgames.com/docs/lol#data-dragon)
 
 | Test | Expected behavior |
 | --- | --- |

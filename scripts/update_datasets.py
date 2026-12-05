@@ -48,7 +48,7 @@ def update(patches, data_root=ROOT/'dist/data', cache_root=ROOT/'cache-patches',
             patch = catalog['patch']
             output = emerald_root / 'patches' / patch
             if (output / 'snapshot.json').is_file():
-                validate_scope(read_snapshot(output, patch)[0], 'LoLalytics', rank=EMERALD_RANK)
+                validate_scope(read_snapshot(output, patch)[0], catalog['source'], rank=EMERALD_RANK)
                 print(f'Emerald+ patch {patch}: verified saved files; no download', flush=True)
                 continue
             collect_patch(cache_root / EMERALD_DATASET / patch, patch, output, tier='emerald_plus')

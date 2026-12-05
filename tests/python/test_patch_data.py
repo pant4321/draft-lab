@@ -180,12 +180,24 @@ class PatchDataTests(unittest.TestCase):
             self.assertEqual({path.name for path in (published/'data'/'emerald-plus').iterdir()}, {'draft'})
             for directory in ('draft', 'emerald-plus/draft'):
                 self.assertEqual({path.name for path in (published/'data'/directory).iterdir()},set(FILES))
-                for name in FILES:
-                    self.assertEqual((published/'data'/directory/name).read_bytes(),(data/directory/name).read_bytes())
+                original_catalog=json.loads((data/directory/'catalog.json').read_bytes())
+                published_catalog=json.loads((published/'data'/directory/'catalog.json').read_bytes())
+                self.assertNotIn('source',published_catalog)
+                self.assertEqual(published_catalog,{k:v for k,v in original_catalog.items() if k!='source'})
+                for role in ROLES:
+                    original_profiles=json.loads((data/directory/f'{role}.json').read_bytes())['profiles']
+                    published_profiles=json.loads((published/'data'/directory/f'{role}.json').read_bytes())['profiles']
+                    self.assertEqual(set(published_profiles),set(original_profiles))
+                    for cid,profile in published_profiles.items():
+                        self.assertNotIn('sources',profile)
+                        self.assertEqual(profile,{k:v for k,v in original_profiles[cid].items() if k!='sources'})
             public_index=json.loads((published/'data'/'datasets.json').read_bytes())
             self.assertEqual(len(public_index['datasets']),2)
             for public, original in zip(public_index['datasets'], index['datasets']):
-                self.assertEqual({key:value for key,value in public.items() if key!='patchInputs'},original)
+                self.assertEqual({key:value for key,value in public.items() if key not in ('files','patchInputs')},
+                                 {key:value for key,value in original.items() if key!='files'})
+                for name, checksum in public['files'].items():
+                    self.assertEqual(digest((published/public['base']/name).read_bytes()),checksum)
                 patch_input, = public['patchInputs']
                 self.assertEqual((patch_input['patch'],patch_input['base']),
                                  ('16.17',f'data/patch-inputs/{public["id"]}/16.17'))
@@ -227,7 +239,7 @@ class PatchDataTests(unittest.TestCase):
                 write_snapshot(root/'patches'/patch_name, catalog, profiles, kind='patch')
             emerald = root/'emerald-plus'/'patches'
             catalog, profiles, _ = snapshot('16.17')
-            catalog['source'], catalog['rank'] = 'LoLalytics', EMERALD_RANK
+            catalog['rank'] = EMERALD_RANK
             write_snapshot(emerald/'16.17', catalog, profiles, kind='patch')
 
             def collect(cache, patch_name, output, *, tier):
@@ -235,7 +247,7 @@ class PatchDataTests(unittest.TestCase):
                 self.assertEqual(cache, root/'cache'/'emerald-plus'/'16.18')
                 self.assertEqual(output, emerald/'16.18')
                 catalog, profiles, _ = snapshot(patch_name)
-                catalog['source'], catalog['rank'] = 'LoLalytics', EMERALD_RANK
+                catalog['rank'] = EMERALD_RANK
                 write_snapshot(output, catalog, profiles, kind='patch')
 
             with patch('scripts.update_datasets.collect_patch', side_effect=collect) as download:
