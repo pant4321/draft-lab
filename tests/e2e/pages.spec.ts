@@ -20,6 +20,12 @@ test('the production app and privacy page load at both site paths', async ({
       await page.getByRole('link', { name: 'Privacy' }).click();
       await expect(page).toHaveURL(base + 'privacy.html');
       await expect(page.getByRole('heading', { name: 'Privacy' })).toBeVisible();
+      await page.goto(base);
+      await page.getByRole('link', { name: 'Terms' }).click();
+      await expect(page).toHaveURL(base + 'terms.html');
+      await expect(
+        page.getByRole('heading', { name: 'Terms of Service' }),
+      ).toBeVisible();
     });
   }
 });
