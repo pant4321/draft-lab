@@ -363,6 +363,20 @@ test('enemy picks rerank recommendations without taking over the League hover', 
   await expect(viewedPick).toHaveCount(0);
   await expect(slot.locator('img')).toHaveCount(0);
 
+  const filter = page.getByRole('searchbox', { name: 'Filter recommendations' });
+  await filter.fill('Amumu');
+  const spread = page.locator('#rankings').getByRole('button', { name: /^Amumu matchup WR delta spread/ });
+  await spread.focus();
+  await expect(spread).toHaveAttribute('aria-expanded', 'true');
+  enemies = [{ id: 86 }];
+  revision++;
+  await expect(enemyTop).toContainText('Garen');
+  await expect(spread).toHaveAttribute('aria-expanded', 'true');
+  await filter.fill('');
+  enemies = [{ id: 516 }];
+  revision++;
+  await expect(enemyTop).toContainText('Ornn');
+
   hovered = 32;
   revision++;
   await expect(slot).toContainText('Amumu');

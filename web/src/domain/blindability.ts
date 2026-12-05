@@ -7,12 +7,35 @@ import type {
   Profiles,
   Role,
 } from './types';
+import { ROLES, pairContribution } from './draft-math';
 
-type SpreadOptions = {
+export const DEFAULT_LANE_POOL_SIZE = 5;
+export const DEFAULT_CROSS_POOL_SIZE = 2;
+
+// Exact -E[min(Z_1, ..., Z_N)] for i.i.d. standard normal draws.
+const ORDER_STAT_MIN: Record<number, number> = {
+  1: 0,
+  2: 0.5641895835,
+  3: 0.8462843753,
+  4: 1.029375373,
+  5: 1.1629644736,
+  6: 1.2672063606,
+  7: 1.3521783756,
+};
+
+export function orderStatMinConstant(poolSize: number) {
+  const constant = ORDER_STAT_MIN[poolSize];
+  if (constant === undefined) throw Error('Pool size must be an integer from 1 to 7.');
+  return constant;
+}
+
+export type SpreadOptions = {
   floor?: number;
   minGames?: number;
   minCoverage?: number;
-  priorGames?: number;
+  openRoles?: readonly Role[];
+  lanePoolSize?: number;
+  crossPoolSize?: number;
 };
 type ThreatOptions = { ownChampion?: number | null };
 export type Blindability = Record<
@@ -31,10 +54,8 @@ export type PoolThreat = NonNullable<
 export type CounterThreat = NonNullable<
   ReturnType<typeof remainingCounters>
 >[number];
+export type RoleCounterRisk = ReturnType<typeof roleOrderStatRisk>;
 
-import { ROLES, pairContribution } from './draft-math';
-
-// Informational only. These helpers do not change draft rankings.
 export function groupSpread(
   pairs: PairTable | undefined,
   weights: Record<number, number>,
@@ -63,7 +84,7 @@ export function groupSpread(
   }
   const coverage = availableWeight > 0 ? coveredWeight / availableWeight : 0;
   if (rows.length < 5 || coverage < minCoverage)
-    return { resolved: false, coverage, count: rows.length };
+    return { resolved: false as const, coverage, count: rows.length };
   const mean = rows.reduce(
     (sum, r) => sum + (r.weight / coveredWeight) * r.delta,
     0,
@@ -77,7 +98,7 @@ export function groupSpread(
     return sum + (w * (1 - w) * 10000 * r.p * (1 - r.p)) / (r.n - 1);
   }, 0);
   return {
-    resolved: true,
+    resolved: true as const,
     coverage,
     count: rows.length,
     mean,
@@ -87,6 +108,7 @@ export function groupSpread(
     trueVariance: observedVariance - noiseVariance,
   };
 }
+
 export function estimateBlindSpread(
   profile: Profile,
   champions: readonly Champion[],
@@ -127,47 +149,39 @@ export function estimateBlindSpread(
         : null,
   };
 }
-export function counterpickRisk(
-  pairs: PairTable | undefined,
-  weights: Record<number, number>,
-  { minGames = 100, minCoverage = 0.8, priorGames = 1000 }: SpreadOptions = {},
+
+export function roleOrderStatRisk(
+  role: Role,
+  group: ReturnType<typeof groupSpread> | undefined,
+  poolSize: number,
 ) {
-  if (!Number.isFinite(priorGames) || priorGames < 0)
-    throw Error('Invalid sample adjustment.');
-  let availableWeight = 0,
-    coveredWeight = 0;
-  const rows = [];
-  for (const [id, weight] of Object.entries(weights)) {
-    if (!Number.isFinite(weight) || weight <= 0) continue;
-    availableWeight += weight;
-    const pair = pairContribution(pairs?.[Number(id)], priorGames);
-    if (!pair || pair.games < minGames) continue;
-    coveredWeight += weight;
-    rows.push({ id: Number(id), weight, ...pair });
-  }
-  const coverage = availableWeight > 0 ? coveredWeight / availableWeight : 0;
-  if (rows.length < 5 || coverage < minCoverage)
+  const c = orderStatMinConstant(poolSize);
+  if (!group?.resolved) {
     return {
-      resolved: false,
-      loss: null,
-      coverage,
-      count: rows.length,
-      rows: [],
+      role,
+      resolved: false as const,
+      poolSize,
+      sigma: null,
+      mean: null,
+      expectedWorst: null,
+      risk: null,
+      coverage: group?.coverage ?? 0,
+      count: group?.count ?? 0,
     };
-  const normalized = rows.map((r) => ({
-    ...r,
-    weight: r.weight / coveredWeight,
-  }));
-  const loss = normalized.reduce(
-    (sum, r) => sum + r.weight * Math.max(0, -r.adjusted),
-    0,
-  );
+  }
+  const sigma = Math.sqrt(Math.max(0, group.trueVariance));
+  const expectedWorst = group.mean - c * sigma;
+  const risk = Math.max(0, -expectedWorst);
   return {
-    resolved: true,
-    loss,
-    coverage,
-    count: rows.length,
-    rows: normalized,
+    role,
+    resolved: true as const,
+    poolSize,
+    sigma,
+    mean: group.mean,
+    expectedWorst,
+    risk,
+    coverage: group.coverage,
+    count: group.count,
   };
 }
 
@@ -180,7 +194,7 @@ function takenChampions(draft: Draft, ownChampion: number | null) {
   ]);
 }
 
-function counterDownside(adjusted: number) {
+export function counterDownside(adjusted: number) {
   const downside = Math.max(0, -adjusted);
   return downside * Math.exp(0.4 * Math.min(downside, 4));
 }
@@ -222,11 +236,8 @@ function rankCounterThreats(
         .filter((pair) => pair !== null)
         .filter((pair) => pair.games >= 5000);
       if (pairs.length !== profiles.length) continue;
-      const totalDownside = pairs.reduce(
-        (sum, pair) => sum + counterDownside(pair.adjusted),
-        0,
-      );
-      const risk = ((pickShare / 100) * totalDownside) / pairs.length;
+      const bestAdjusted = Math.max(...pairs.map((pair) => pair.adjusted));
+      const risk = (pickShare / 100) * counterDownside(bestAdjusted);
       if (risk > (threats.get(champion.id)?.risk ?? 0)) {
         threats.set(champion.id, {
           id: champion.id,
@@ -272,25 +283,24 @@ export function suggestedPoolBans(
   const threats = rankCounterThreats(available, champions, draft, taken, 5);
   return (
     threats?.map(({ pairs, ...threat }) => {
-      let affected = 0,
-        worstIndex = 0;
+      let affected = 0;
+      let bestIndex = 0;
       for (const [index, pair] of pairs.entries()) {
         if (pair.adjusted < 0) affected++;
-        if (pair.adjusted < pairs[worstIndex].adjusted) worstIndex = index;
+        if (pair.adjusted > pairs[bestIndex].adjusted) bestIndex = index;
       }
-      const worst = { id: available[worstIndex].id, ...pairs[worstIndex] };
-      const poolShare = threat.pickShare / 100 / pairs.length;
+      const best = { id: available[bestIndex].id, ...pairs[bestIndex] };
       const contributions = pairs.map(({ adjusted, games }, index) => ({
         id: available[index].id,
         adjusted,
         games,
-        priority: poolShare * counterDownside(adjusted),
+        isBest: index === bestIndex,
       }));
       return {
         ...threat,
         affected,
         poolSize: pairs.length,
-        worst,
+        best,
         contributions,
       };
     }) ?? null
@@ -302,37 +312,42 @@ export function estimateCounterSafety(
   champions: readonly Champion[],
   options: SpreadOptions = {},
 ) {
-  const { floor = 0 } = options;
-  // The graphs retain their common-champion filter. Safety includes rare recorded roles too.
+  const {
+    floor = 0.5,
+    openRoles = ROLES,
+    lanePoolSize = DEFAULT_LANE_POOL_SIZE,
+    crossPoolSize = DEFAULT_CROSS_POOL_SIZE,
+  } = options;
+  const activeRoles = ROLES.filter((role) => openRoles.includes(role));
+  // Common-champion noise-corrected spread powers both the visual curves and order-statistic risk.
   const visual = estimateBlindSpread(profile, champions, {
     ...options,
-    floor: 0.5,
+    floor,
   });
-  const counterGroups = ROLES.map((role) => {
-    const weights: Record<number, number> = {};
-    for (const c of champions) {
-      const weight = c.roles[role]?.pickRate ?? 0;
-      if (c.id !== profile.id && weight > 0 && weight >= floor)
-        weights[c.id] = weight;
-    }
-    return {
-      role,
-      ...counterpickRisk(profile.enemy?.[role], weights, options),
-    };
+  const roleRisks = activeRoles.map((role) => {
+    const group = visual.groups.find(
+      (g) => g.kind === 'enemy' && g.role === role,
+    );
+    const poolSize = role === profile.role ? lanePoolSize : crossPoolSize;
+    return roleOrderStatRisk(role, group, poolSize);
   });
-  const resolved = counterGroups.every((g) => g.resolved);
-  const counterLoss = resolved
-    ? counterGroups.reduce((sum, g) => sum + (g.loss ?? 0), 0)
+  const hasOpenRoles = activeRoles.length > 0;
+  const resolved = hasOpenRoles && roleRisks.every((g) => g.resolved);
+  const counterRisk = resolved
+    ? roleRisks.reduce((sum, g) => sum + (g.risk ?? 0), 0)
     : null;
   return {
     ...visual,
     resolved,
     wr: profile.wr,
-    counterGroups,
-    counterLoss,
-    reason: !resolved
-      ? 'Not enough enemy matchup data across all five roles.'
-      : null,
+    openRoles: activeRoles,
+    roleRisks,
+    counterRisk,
+    reason: !hasOpenRoles
+      ? 'All five enemy roles are revealed.'
+      : !resolved
+        ? 'Not enough enemy matchup data across open roles.'
+        : null,
   };
 }
 
@@ -353,7 +368,7 @@ export function roleBlindability(
           ties = 0;
         for (const other of resolved) {
           if (other.id === v.id) continue;
-          const difference = (other.counterLoss ?? 0) - (v.counterLoss ?? 0);
+          const difference = (other.counterRisk ?? 0) - (v.counterRisk ?? 0);
           if (difference > 1e-9) worse++;
           else if (Math.abs(difference) <= 1e-9) ties++;
         }

@@ -31,6 +31,40 @@ async function drag(page: Page, source: Locator, target: Locator) {
   await page.mouse.up();
 }
 
+test('pool coverage suggests a champion and adds them to the saved pool', async ({ page }) => {
+  await ready(page);
+  await page.getByRole('button', { name: 'Edit your champion pool' }).click();
+  const pool = page.getByRole('dialog', { name: 'Your Jungle pool' });
+  const search = pool.getByRole('searchbox');
+  await search.fill('Amumu');
+  await pool.getByRole('button', { name: 'Add Amumu to your Jungle pool' }).click();
+  const additions = pool.getByRole('region', { name: 'Best additions' });
+  const suggestion = additions.getByRole('button').first();
+  await expect(suggestion).toBeVisible();
+  const name = (await suggestion.getAttribute('aria-label'))?.match(/^Add (.+) to your pool$/)?.[1];
+  expect(name).toBeTruthy();
+  await page.setViewportSize({ width: 390, height: 700 });
+  await suggestion.click();
+  await pool.getByRole('button', { name: 'Close champion pool' }).click();
+  await page.reload();
+  await page.getByRole('button', { name: 'Edit your champion pool' }).click();
+  await expect(pool.getByRole('button', {
+    name: `Remove ${name} from your Jungle pool`, exact: true, pressed: true,
+  })).toBeVisible();
+});
+
+test('counter risk follows open enemy roles and clears for a complete enemy team', async ({ page }) => {
+  await ready(page);
+  const amumu = page.locator('#rankings').getByRole('button', { name: /^Amumu matchup WR delta spread/ });
+  await expect(amumu).toHaveAccessibleName(/five open enemy roles/);
+  await pick(page, page.getByRole('button', { name: 'Choose enemy Top' }), 'Garen');
+  await expect(amumu).toHaveAccessibleName(/4 open enemy roles/);
+  for (const [role, champion] of [['Jungle', 'Lee Sin'], ['Mid', 'Ahri'], ['Bot', 'Ashe'], ['Support', 'Nami']]) {
+    await pick(page, page.getByRole('button', { name: `Choose enemy ${role}` }), champion);
+  }
+  await expect(amumu).toHaveText('—');
+});
+
 test('enemy draft edge updates with picks and an enemy role load failure leaves the allied score available', async ({ page }) => {
   await ready(page);
   const alliedEdge = page.getByRole('status', { name: 'Allied draft edge' });

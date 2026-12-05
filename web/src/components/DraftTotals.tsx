@@ -26,12 +26,12 @@ function BanSuggestion({
     pickShare,
     affected,
     poolSize,
-    worst,
+    best,
     contributions,
     risk,
   } = threat;
   const opponent = roster.get(id)?.name ?? String(id);
-  const poolPick = roster.get(worst.id)?.name ?? String(worst.id);
+  const bestPick = roster.get(best.id)?.name ?? String(best.id);
   return (
     <li>
       <details name="pool-ban-matchups" data-pool-ban-id={id}>
@@ -49,12 +49,12 @@ function BanSuggestion({
                 Hurts {affected} of {poolSize} pool picks
               </span>
               <span>
-                Hardest on {poolPick}{' '}
+                Best pool answer: {bestPick}{' '}
                 <strong
-                  className="negative"
-                  title={`Sample-adjusted effect from ${worst.games.toLocaleString('en-US')} games`}
+                  className={tone(best.adjusted)}
+                  title={`Sample-adjusted effect from ${best.games.toLocaleString('en-US')} games`}
                 >
-                  {signed(worst.adjusted)} pp
+                  {signed(best.adjusted)} pp
                 </strong>
               </span>
             </span>
@@ -68,7 +68,7 @@ function BanSuggestion({
             <tr>
               <th scope="col">Pool pick</th>
               <th scope="col">Matchup</th>
-              <th scope="col">Ban score</th>
+              <th scope="col">Role in pool</th>
             </tr>
           </thead>
           <tbody>
@@ -81,7 +81,7 @@ function BanSuggestion({
                 >
                   {signed(part.adjusted)} pp
                 </td>
-                <td>{priority(part.priority)}</td>
+                <td>{part.isBest ? 'Best answer' : '—'}</td>
               </tr>
             ))}
           </tbody>
@@ -192,7 +192,8 @@ export function Bans({ lab, add }: { lab: DraftLab; add: () => void }) {
           ) : (
             <>
               <p className="pool-ban-note">
-                Pool picks count equally. Open a suggestion to see each matchup.
+                Ranked by uncovered harm against your best available pool answer.
+                Open a suggestion to see every matchup.
               </p>
               <ol className="pool-ban-list">
                 {threats.map((threat) => (

@@ -26,14 +26,14 @@ export function Explanations() {
           model.
         </p>
         <p>
-          Blindability ranks counterpick safety from 0 to 100 within your role.
-          Negative enemy matchup deltas are adjusted by sample size, multiplied
-          by opponent pick-rate share within each role, then added across five
-          enemy roles. Rare picks count less. Base win rate, positive bonuses,
-          and teammate synergy do not affect this score. It is independent of
-          draft edge. Hover its number for matchup and synergy graphs. The
-          graphs show observed deltas and a noise-corrected spread, which is
-          separate from the score.
+          Blindability ranks dynamic counterpick safety from 0 to 100 within
+          your role across the enemy roles that are still open. For each open
+          enemy role, it estimates expected worst-case counter downside from
+          your noise-corrected matchup spread and mean, assuming deliberate
+          counterpicking from an enemy pool (5 champions in lane, 2 cross-role).
+          Scores update as enemy roles lock in and clear once all five enemies
+          are revealed. Base win rate and teammate synergy do not affect this
+          score.
         </p>
         <p id="data-details">
           Draft stats come from a saved, non-live snapshot.
@@ -67,8 +67,8 @@ export function MetricHelp() {
         <dl>
           <dt>Blindability</dt>
           <dd id="metric-blindability">
-            How safe a champion is to pick before you know the enemy team.
-            Higher means less risk from common counters.
+            How safe a champion is against the enemy roles that are still open.
+            Updates as enemies lock in; higher means less expected counter risk.
           </dd>
           <dt>Sample Δ</dt>
           <dd id="metric-sample">

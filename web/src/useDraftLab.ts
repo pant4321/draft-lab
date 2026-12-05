@@ -16,6 +16,7 @@ import {
   withoutAllyHovers,
 } from './domain/draft-state';
 import type { DraftAction } from './domain/draft-state';
+import { isRole, ROLES } from './domain/types';
 import type { Champion, LoadedProfiles, Role, Roster } from './domain/types';
 import type { FlashPosition } from './services/champion-builds';
 import { initialCompanionState } from './services/companion';
@@ -250,12 +251,19 @@ export function useDraftLab(
   );
   const roleProfiles = data?.profiles[draft.role];
   const catalog = data?.selection.catalog;
+  const openEnemyKey = ROLES.filter((role) => draft.enemies[role] === null).join(',');
+  const openEnemyRoles = useMemo(
+    () => openEnemyKey.split(',').filter(isRole),
+    [openEnemyKey],
+  );
   const blind = useMemo(
     () =>
       roleProfiles && catalog
-        ? roleBlindability(roleProfiles, catalog.champions)
+        ? roleBlindability(roleProfiles, catalog.champions, {
+            openRoles: openEnemyRoles,
+          })
         : {},
-    [roleProfiles, catalog],
+    [roleProfiles, catalog, openEnemyRoles],
   );
   const pool = pools[draft.role];
   const ranking = useMemo(() => {

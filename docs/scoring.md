@@ -45,16 +45,16 @@ Excluding a champion removes their counters and synergy from both totals and rem
 
 ## Blindability
 
-Blindability ranks counterpick safety within a role, independently of the current draft. Before picks are revealed, candidates sort by this score; afterward, they sort by draft edge. Base win rate, ally synergy, positive bonuses, and custom role weights do not affect blindability.
+Blindability ranks dynamic counterpick safety within a role across the enemy roles that are still open. Before picks are revealed, candidates sort by this score across all five enemy roles; as enemy roles lock in, blindability recalculates over only the remaining open enemy roles and clears once all five enemies are revealed. Base win rate, ally synergy, and custom role weights do not affect blindability.
 
-For each enemy role, use catalog pick shares, including rare recorded roles. Exclude the candidate itself. Eligible pairs need at least 100 games and a finite delta; each role needs five pairs and at least 80% pick-share coverage. Normalize covered shares using favorable and unfavorable matchups together.
+For each open enemy role, compute the pick-rate-weighted mean (`μ`) and noise-corrected true spread (`σ = sqrt(max(0, observedVariance − noiseVariance))`) over common opponents (`≥ 0.5%` role pick share, `≥ 100` games, `≥ 5` pairs, and `≥ 80%` pick-share coverage). Assuming an open opponent picks their best counter from a pool of `N` champions (`N = 5` in lane, `N = 2` cross-role), the expected worst-case matchup delta is modeled via the standard normal order-statistic minimum constant `c_N`:
 
 ```text
-role downside = sum(opponent share × max(0, −adjusted enemy effect))
-total downside = sum(role downside across five enemy roles)
+role counter risk = max(0, c_N × σ − μ)
+total counter risk = sum(role counter risk across open enemy roles)
 ```
 
-Lower downside earns a higher 0–100 percentile among resolved role peers. Ties share rank; unavailable coverage or fewer than two rated candidates produces no score. Taken and banned champions remain in the comparison pool so scores stay fixed. A score of 90 indicates lower modeled downside than about 90% of rated peers, not a 90% win chance.
+Lower expected counter risk earns a higher 0–100 percentile among resolved role peers. Ties share rank; unavailable coverage, zero open enemy roles, or fewer than two rated candidates produces no score. A score of 90 indicates lower expected counter risk than about 90% of rated peers, not a 90% win chance.
 
 ### Remaining counters
 
@@ -67,17 +67,28 @@ priority = historical role pick share (as a fraction) × downside × exp(0.4 × 
 
 The exponential multiplier gives more weight to severe matchups and tops out at about 4.95× when the downside reaches 4 pp. After that, priority grows linearly with downside. Cards display the sample-adjusted matchup effect in percentage points. Open the **?** beside **Remaining counters** for a plain-language explanation of the order and the card values.
 
-Open **Suggested bans for your pool** beside **+ Add ban** at any point in the draft. It ranks up to five champions by the same priority, averaged across the currently available champions in your role's saved pool. Favorable matchups contribute zero, and each suggested role needs qualifying matchup data for every available pool pick. The list excludes champions in your pool and considers enemy roles that are still open. Expand a suggestion to see each pool pick's sample-adjusted matchup effect and its share of the total ban score. That share is the matchup's priority divided by the number of available pool picks.
+Open **Suggested bans for your pool** beside **+ Add ban** at any point in the draft. It ranks up to five champions by **uncovered pool harm**: for each qualifying enemy threat (`≥ 5,000` games against every available pool pick and `≥ 0.5%` role pick share), it takes your **best available pool answer** (`max` sample-adjusted matchup delta) and applies the same pick-share × severity priority to any remaining negative downside. If at least one available champion in your pool has a non-negative matchup into that enemy, its uncovered ban priority is zero. Expand a suggestion to inspect every pool pick's matchup and see which champion is your best answer.
+
+## Pool coverage and redundancy
+
+Inside **Your pool**, DraftEdge evaluates your saved champions for the active role across common in-lane opponents (`≥ 0.5%` pick share, `≥ 100` games, excluding mirror matchups):
+
+- **Lane coverage** measures the share of qualifying opponents’ pick rate where your best pool pick is even or favored (`≥ 0.0 pp`), capped at `99%` whenever any gap remains. Opponents with no qualifying pool matchup are omitted.
+- **Avg. best lane** is the pick-rate-weighted average sample-adjusted matchup delta of your best available pool answer in lane.
+- **Best blind pick** is the highest pre-draft Blindability score in your pool. A score below `50/100` is below the role median.
+- **Hardest matchups** shows the highest-priority lane gaps below `0.0 pp` and your best pool answer to each.
+- **Shared weaknesses** flags pairs of pool champions with pick-rate-weighted correlation `r ≥ 0.55` across available enemy matchup and ally synergy groups and at least two shared bad pairings (`< −1.0 pp`). The same champion can count in separate ally, enemy, or role matchups.
+- **Best additions** ranks unowned role champions by how much weighted downside they remove from your pool's lane gaps.
 
 ## Spread graphs
 
-Hover, focus, or tap a blindability number to inspect role-specific matchup and synergy distributions. Portraits mark raw deltas; game counts are available in their labels. Graphs apply a 0.5% common-opponent floor, unlike the safety score, and estimate spread after subtracting binomial sampling noise. Insufficient coverage or unresolved variance hides the curve. Graph spread never enters draft edge or blindability.
+Hover, focus, or tap a Blindability number to inspect role-specific matchup and synergy distributions. Portraits mark raw deltas, and game counts appear in their labels. Both the graphs and the safety score use the 0.5% common-opponent floor and the noise-corrected enemy matchup spread. Ally synergy appears in its own graphs. Insufficient coverage or unresolved variance hides the curve. Spread does not enter Draft Edge.
 
-Exact implementations are in [draft-math.ts](../web/src/domain/draft-math.ts), [team-edge.ts](../web/src/domain/team-edge.ts), and [blindability.ts](../web/src/domain/blindability.ts).
+Exact implementations are in [draft-math.ts](../web/src/domain/draft-math.ts), [team-edge.ts](../web/src/domain/team-edge.ts), [blindability.ts](../web/src/domain/blindability.ts), and [pool-analysis.ts](../web/src/domain/pool-analysis.ts).
 
 ## Limits
 
-These additive, observational scores rank draft fit. Pair samples overlap and effects can interact, so totals are neither causal gains nor calibrated win probabilities. Shrinkage, coverage thresholds, and the optional base term need held-out validation before making match-odds claims. Blindability models ordinary opponent pick shares, not an opponent deliberately adapting to your pick.
+These additive, observational scores rank draft fit. Pair samples overlap and effects can interact, so totals are neither causal gains nor calibrated win probabilities. Shrinkage, coverage thresholds, and the optional base term need held-out validation before making match-odds claims. Blindability assumes a fixed number of independent draws from a normal approximation of each open role’s matchup distribution. Those pool sizes are assumptions about counterpicking and have no calibration against actual draft behavior.
 
 ## Build recommendations
 

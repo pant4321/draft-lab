@@ -235,10 +235,10 @@ export function Breakdown({
                 <h2>{roster.get(row.id)?.name}</h2>
                 <p>
                   {(100 * row.wr).toFixed(1)}% WR ·{' '}
-                  {blind[row.id]?.counterLoss != null
-                    ? blind[row.id].counterLoss!.toFixed(2) +
-                      ' pp weighted downside'
-                    : 'Downside unavailable'}
+                  {blind[row.id]?.counterRisk != null
+                    ? blind[row.id].counterRisk!.toFixed(2) +
+                      ' pp expected counter risk'
+                    : (blind[row.id]?.reason ?? 'Counter risk unavailable')}
                 </p>
               </div>
               <span className="blind-detail">

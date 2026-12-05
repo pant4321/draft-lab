@@ -1,6 +1,6 @@
 import {test} from 'vitest';
 import assert from 'node:assert/strict';
-import {groupSpread,estimateBlindSpread,counterpickRisk,estimateCounterSafety,roleBlindability,remainingCounters,suggestedPoolBans} from '../web/src/domain/blindability.ts';
+import {groupSpread,estimateBlindSpread,estimateCounterSafety,roleBlindability,remainingCounters,suggestedPoolBans} from '../web/src/domain/blindability.ts';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {MatchupChart} from '../web/src/components/Spread.tsx';
@@ -27,34 +27,25 @@ test('lower downside ranks higher and ties share a percentile across different b
  assert.equal(scores[99].score,75);assert.equal(scores[98].score,75);assert.equal(scores[97].score,0);
 });
 
-test('counter risk sums negative effects multiplied by full-pool pick-rate share',()=>{
- const weights={1:10,2:30,3:20,4:20,5:20};
- const pairs={1:[-4,1000],2:[-2,1000],3:[3,1000],4:[5,1000],5:[0,1000]};
- const risk=counterpickRisk(pairs,weights);
- near(risk.loss,.5); // 10% * 2 pp + 30% * 1 pp after sample shrinkage.
- near(risk.rows.find(r=>r.id===1).weight,.1);near(risk.rows.find(r=>r.id===2).weight,.3);
- pairs[3][0]=300;pairs[4][0]=500;
- near(counterpickRisk(pairs,weights).loss,.5);
- pairs[1][1]=100; // A smaller sample receives a smaller penalty.
- assert.ok(counterpickRisk(pairs,weights).loss<risk.loss);
- const positive=Object.fromEntries(Object.keys(weights).map(id=>[id,[Number(id),1000]]));
- near(counterpickRisk(positive,weights).loss,0);
- assert.throws(()=>counterpickRisk(pairs,weights,{priorGames:-1}));
+test('counter risk uses the role spread and discounts a favorable matchup mean',()=>{
+ const profile=fixture(99);
+ const safety=estimateCounterSafety(profile,champions,{openRoles:['top','jungle']});
+ const [top,jungle]=safety.roleRisks;
+ near(top.risk,.5641895835*Math.sqrt(1.8));
+ near(jungle.risk,1.1629644736*Math.sqrt(1.8));
+ near(safety.counterRisk,top.risk+jungle.risk);
+ for(const pair of Object.values(profile.enemy.top))pair[0]+=1;
+ near(estimateCounterSafety(profile,champions,{openRoles:['top']}).counterRisk,0);
 });
 
-test('rare hard counters contribute less than common mild counters and sub-0.5% roles are included',()=>{
- const weights={1:1,2:20,3:20,4:20,5:39};
- const pairs={1:[-5,1000],2:[-1,1000],3:[0,1000],4:[0,1000],5:[0,1000]};
- const risk=counterpickRisk(pairs,weights,{priorGames:0});
- near(risk.loss,.25);
- const cost=id=>{const r=risk.rows.find(r=>r.id===id);return r.weight*-r.adjusted;};
- near(cost(1),.05);near(cost(2),.2);assert.ok(cost(1)<cost(2));
- const p=fixture(99,0),rareMeta=champions.map(c=>({...c,roles:Object.fromEntries(ROLES.map(r=>[r,{pickRate:c.id===1?.1:24.975}]))}));
- for(const pairs of Object.values(p.enemy))pairs[1][0]=-5;
- const safety=estimateCounterSafety(p,rareMeta,{priorGames:0});
- assert.equal(safety.resolved,true);
- near(safety.counterLoss,5*.001*5);
- assert.ok(safety.counterGroups.every(g=>g.rows.some(r=>r.id===1)));
+test('counter risk ignores sub-0.5% opponents and requires five covered opponents',()=>{
+ const profile=fixture(99);
+ const options={openRoles:['top']};
+ profile.enemy.top[6]=[-20,10001,.3];
+ const rare={id:6,roles:{top:{pickRate:.1}}};
+ const ordinary=estimateCounterSafety(profile,champions,options);
+ near(estimateCounterSafety(profile,[...champions,rare],options).counterRisk,ordinary.counterRisk);
+ assert.equal(estimateCounterSafety(profile,[...champions.slice(1),rare],options).counterRisk,null);
 });
 
 test('remaining counters rank available threats by role share and give more weight to severe matchups',()=>{
@@ -118,7 +109,7 @@ test('the imported own pick is unavailable as an enemy counter for a different p
  assert.deepEqual(remainingCounters(profile,champions,draft,{ownChampion:1}).map(row=>row.id),[2]);
 });
 
-test('pool ban suggestions average harm across available pool picks and exclude pool, picked and banned champions',()=>{
+test('pool ban suggestions rank by uncovered harm against the best available pool answer',()=>{
  const draft=emptyDraft();
  draft.allies.support=4;draft.enemies.top=6;draft.bans=[5];
  const catalog=[1,2,3,4,5,6,7,90,91].map(id=>({id,roles:{jungle:{pickRate:10},top:{pickRate:10}}}));
@@ -131,22 +122,16 @@ test('pool ban suggestions average harm across available pool picks and exclude 
    1:[1.2,5000],2:[-3.6,5000],3:[-10,4999],4:[-10,5000],5:[-10,5000],6:[-10,5000],7:[-10,5000],90:[-10,5000]
   }}}
  };
+ // Champion 1 is answered by pool pick 91 (+1.0 adjusted), so only champion 2 has uncovered harm.
  const suggestions=suggestedPoolBans(roleProfiles,[90,91],catalog,draft,{ownChampion:7});
- assert.deepEqual(suggestions.map(({id,role})=>[id,role]),[[2,'jungle'],[1,'jungle']]);
+ assert.deepEqual(suggestions.map(({id,role})=>[id,role]),[[2,'jungle']]);
  near(suggestions[0].risk,.1*3*Math.exp(1.2));
- near(suggestions[1].risk,.1*4*Math.exp(1.6)/2);
  assert.equal(suggestions[0].affected,2);
- assert.equal(suggestions[1].affected,1);
- assert.equal(suggestions[1].poolSize,2);
- assert.equal(suggestions[1].worst.id,90);
- near(suggestions[1].worst.adjusted,-4);
- assert.deepEqual(suggestions[1].contributions.map(({id})=>id),[90,91]);
- assert.equal(suggestions[1].contributions[0].games,5000);
- near(suggestions[1].contributions[1].adjusted,1);
- assert.equal(suggestions[1].contributions[1].priority,0);
- for(const suggestion of suggestions){
-  near(suggestion.contributions.reduce((total,{priority})=>total+priority,0),suggestion.risk);
- }
+ assert.equal(suggestions[0].poolSize,2);
+ assert.equal(suggestions[0].best.id,90);
+ near(suggestions[0].best.adjusted,-3);
+ assert.equal(suggestions[0].contributions[0].isBest,true);
+ // Banning 91 removes the answer to champion 1, exposing 3, 1, and 2.
  draft.bans.push(91);
  const withoutSecond=suggestedPoolBans(roleProfiles,[90,91],catalog,draft,{ownChampion:7});
  assert.deepEqual(withoutSecond.map(({id})=>id),[3,1,2]);
@@ -161,21 +146,25 @@ test('pool bans list five threats and the preview lists three',()=>{
  assert.deepEqual(remainingCounters(profile,catalog,draft).map(({id})=>id),[1,2,3]);
 });
 
-test('positive bonuses, role WR, and ally synergy cannot affect counterpick safety',()=>{
+test('role WR and ally synergy cannot affect counter risk, and dynamic openRoles drops revealed enemy roles',()=>{
  const original=fixture(99),before=estimateCounterSafety(original,champions);
- const positive=structuredClone(original);
- for(const pairs of Object.values(positive.enemy))for(const pair of Object.values(pairs))if(pair[0]>0)pair[0]*=100;
- for(const pairs of Object.values(positive.ally))for(const pair of Object.values(pairs))pair[0]*=1000;
- positive.wr=.9;
- const changed=estimateCounterSafety(positive,champions);
- near(changed.counterLoss,before.counterLoss);
- delete positive.ally;
- assert.equal(estimateCounterSafety(positive,champions).resolved,true);
- near(estimateCounterSafety(positive,champions).counterLoss,before.counterLoss);
- positive.enemy.top[1][0]=-10;
- const countered=estimateCounterSafety(positive,champions);
- assert.ok(countered.counterLoss>before.counterLoss);
- near(before.counterLoss,before.counterGroups.reduce((sum,g)=>sum+g.loss,0));
+ const modified=structuredClone(original);
+ for(const pairs of Object.values(modified.ally))for(const pair of Object.values(pairs))pair[0]*=1000;
+ modified.wr=.9;
+ const changed=estimateCounterSafety(modified,champions);
+ near(changed.counterRisk,before.counterRisk);
+ delete modified.ally;
+ assert.equal(estimateCounterSafety(modified,champions).resolved,true);
+ near(estimateCounterSafety(modified,champions).counterRisk,before.counterRisk);
+ // Locking enemy jungle (own lane) removes the largest risk term.
+ const withoutLane=estimateCounterSafety(original,champions,{openRoles:['top','middle','bottom','support']});
+ assert.ok(withoutLane.counterRisk<before.counterRisk);
+ assert.equal(withoutLane.roleRisks.length,4);
+ // When all five enemy roles are revealed, counter risk clears.
+ const full=estimateCounterSafety(original,champions,{openRoles:[]});
+ assert.equal(full.resolved,false);
+ assert.equal(full.counterRisk,null);
+ assert.equal(roleBlindability({99:original,98:fixture(98,2)},champions,{openRoles:[]})[99].score,null);
 });
 
 test('spread graph uses one role’s exact deltas, meta weights and corrected variance',()=>{
@@ -225,7 +214,7 @@ test('safety scores require enemy coverage, while graph noise and role WR are se
  const invalid=fixture(96);invalid.wr=NaN;
  assert.equal(estimateCounterSafety(invalid,champions).resolved,true);
  const weights={1:20,2:20,3:20,4:20,5:20,6:100};
- assert.equal(counterpickRisk(fixture(99).enemy.top,weights).resolved,false);
+ assert.equal(groupSpread(fixture(99).enemy.top,weights).resolved,false);
 });
 test('blindability leaves draft ranking and input profiles intact',()=>{
  const profiles={99:fixture(99),98:fixture(98,2)},original=structuredClone(profiles);

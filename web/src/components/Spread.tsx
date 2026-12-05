@@ -10,9 +10,15 @@ type Info = Blindability[number] | undefined;
 type Trigger = { id: number; button: HTMLButtonElement };
 
 function blindTitle(info: Info, role: Role) {
-  return info?.score != null && info.counterLoss !== null
-    ? `Counterpick safety: ${info.score}/100 among ${info.comparedWith} ${ROLE_NAMES[role].toLowerCase()} picks. ${info.counterLoss.toFixed(2)} pp weighted downside across five enemy roles. Negative matchup deltas are sample-adjusted and multiplied by opponent role pick-rate share. Rare picks count less. Base WR, positive bonuses, and ally synergy do not affect this score. Independent of draft edge.`
-    : (info?.reason ?? 'Not enough comparable role data.');
+  if (info?.score != null && info.counterRisk !== null) {
+    const openCount = info.openRoles.length;
+    const scope =
+      openCount === ROLES.length
+        ? 'five open enemy roles'
+        : `${openCount} open enemy ${openCount === 1 ? 'role' : 'roles'}`;
+    return `Counterpick safety: ${info.score}/100 among ${info.comparedWith} ${ROLE_NAMES[role].toLowerCase()} picks. ${info.counterRisk.toFixed(2)} pp expected counter risk across ${scope}, using noise-corrected matchup spread. Base WR and ally synergy do not affect this score.`;
+  }
+  return info?.reason ?? 'Not enough comparable role data.';
 }
 
 export function MatchupChart({
@@ -409,11 +415,25 @@ export function useSpread(blind: Blindability, roster: Roster, role: Role) {
               </div>
             </div>
             <p className="spread-rating" title={blindTitle(info, role)}>
-              {info?.counterLoss != null
-                ? info.counterLoss.toFixed(2) + ' pp weighted downside'
-                : 'Downside unavailable'}
-              <span>Spread visual only</span>
+              {info?.counterRisk != null
+                ? `${info.counterRisk.toFixed(2)} pp expected counter risk`
+                : (info?.reason ?? 'Counter risk unavailable')}
+              <span>
+                {info?.openRoles.length
+                  ? `${info.openRoles.length} open ${info.openRoles.length === 1 ? 'role' : 'roles'}`
+                  : 'All enemy roles revealed'}
+              </span>
             </p>
+            {info && info.roleRisks.length > 0 && (
+              <p className="spread-role-risks">
+                {info.roleRisks.map((entry) => (
+                  <span key={entry.role}>
+                    {ROLE_NAMES[entry.role]}{' '}
+                    {entry.risk === null ? '—' : `${entry.risk.toFixed(2)} pp`}
+                  </span>
+                ))}
+              </p>
+            )}
             <div id="spread-chart">
               <MatchupChart
                 info={info}

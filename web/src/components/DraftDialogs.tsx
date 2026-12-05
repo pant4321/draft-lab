@@ -1,12 +1,14 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { roleBlindability } from '../domain/blindability';
 import { sortPickerChampions } from '../domain/draft-list';
 import { ROLE_NAMES } from '../domain/draft-math';
+import { analyzePool } from '../domain/pool-analysis';
 import { defaultMultipliers } from '../domain/draft-weights';
 import { ROLES, SIDES } from '../domain/types';
 import type { Role, Side } from '../domain/types';
 import type { DraftLab } from '../useDraftLab';
 import type { PickerTarget } from './DraftBoard';
-import { Dialog, norm, Portrait } from './shared';
+import { Dialog, norm, Portrait, signed, tone } from './shared';
 
 export function ChampionPicker({
   lab,
@@ -124,12 +126,33 @@ export function PoolPicker({
   const {
     state: { pools, roster, draft },
     data,
+    catalog,
     dispatch,
   } = lab;
   const activeRole = role ?? draft.role;
   const chosen = pools[activeRole];
+  const hasPool = chosen.length > 0;
   const profiles = data?.profiles[activeRole];
   const [search, setSearch] = useState('');
+  const searchField = useRef<HTMLInputElement>(null);
+  const poolBlind = useMemo(
+    () =>
+      role && profiles && catalog && hasPool
+        ? roleBlindability(profiles, catalog.champions)
+        : {},
+    [role, profiles, catalog, hasPool],
+  );
+  const analysis = useMemo(
+    () =>
+      role && profiles && catalog && chosen.length
+        ? analyzePool(activeRole, profiles, chosen, catalog.champions, poolBlind)
+        : null,
+    [role, activeRole, profiles, catalog, chosen, poolBlind],
+  );
+  const redundantPairs = useMemo(
+    () => analysis?.redundancies.filter((pair) => pair.redundant) ?? [],
+    [analysis],
+  );
   const results = useRef<HTMLDivElement>(null);
   const champions = useMemo(
     () => sortPickerChampions(roster.values(), activeRole),
@@ -144,9 +167,8 @@ export function PoolPicker({
   const roleName = ROLE_NAMES[activeRole];
   function toggle(id: number) {
     dispatch({ type: 'pool', role: activeRole, id });
-    results.current
-      ?.querySelector<HTMLButtonElement>(`[data-pool-pick="${id}"]`)
-      ?.focus({ preventScroll: true });
+    const option = results.current?.querySelector<HTMLButtonElement>(`[data-pool-pick="${id}"]`);
+    (option ?? searchField.current)?.focus({ preventScroll: true });
   }
   return (
     <Dialog
@@ -172,6 +194,7 @@ export function PoolPicker({
         placeholder="Search champions…"
         aria-label="Search your champion pool"
         autoComplete="off"
+        ref={searchField}
         value={search}
         onChange={(event) => setSearch(event.currentTarget.value)}
       />
@@ -194,6 +217,113 @@ export function PoolPicker({
           );
         })}
       </div>
+      {analysis && (
+        <details className="pool-analysis" open>
+          <summary>Pool coverage &amp; gaps</summary>
+          <dl className="pool-analysis-metrics">
+            <div title="Share of sampled lane picks where your best answer is even or favored (≥ 0 pp)">
+              <dt>Lane coverage</dt>
+              <dd>
+                {analysis.coveredPercent === null
+                  ? '—'
+                  : `${analysis.coveredPercent}%`}
+              </dd>
+            </div>
+            <div title="Pick-rate-weighted average matchup delta of your best pool answer in lane">
+              <dt>Avg. best lane</dt>
+              <dd
+                className={
+                  analysis.weightedBestDelta === null
+                    ? undefined
+                    : tone(analysis.weightedBestDelta)
+                }
+              >
+                {analysis.weightedBestDelta === null
+                  ? '—'
+                  : `${signed(analysis.weightedBestDelta)} pp`}
+              </dd>
+            </div>
+            <div>
+              <dt>Best blind pick</dt>
+              <dd>
+                {analysis.bestBlind
+                  ? <>{roster.get(analysis.bestBlind.id)?.name ?? analysis.bestBlind.id}{' '}<span>{analysis.bestBlind.score}/100</span></>
+                  : '—'}
+              </dd>
+            </div>
+            <div>
+              <dt>Coverage gaps</dt>
+              <dd>{analysis.coveredShare === null ? '—' : analysis.gapCount}</dd>
+            </div>
+          </dl>
+          {analysis.needsBlindPick && (
+            <p className="pool-analysis-warn">
+              Your best blind pick is below the role median.
+            </p>
+          )}
+          {analysis.uncoveredHoles.length > 0 && (
+            <section className="pool-analysis-block" aria-labelledby="pool-gaps-title">
+              <h3 id="pool-gaps-title">Hardest matchups</h3>
+              <ul className="pool-gaps">
+                {analysis.uncoveredHoles.slice(0, 3).map((gap) => {
+                  const opponent = roster.get(gap.id);
+                  const best = roster.get(gap.bestPickId)?.name ?? gap.bestPickId;
+                  return (
+                    <li key={gap.id}>
+                      <Portrait champion={opponent} className="" />
+                      <span>{opponent?.name ?? gap.id}<small>Best answer {best}</small></span>
+                      <strong className="negative">{signed(gap.bestAdjusted)} pp</strong>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+          {redundantPairs.length > 0 && (
+            <div className="pool-analysis-block">
+              <h3>Shared weaknesses</h3>
+              <ul className="pool-redundant">
+                {redundantPairs.slice(0, 3).map((pair) => (
+                  <li key={`${pair.a}-${pair.b}`} title={`Matchup and synergy correlation ${pair.correlation.toFixed(2)}`}>
+                    {roster.get(pair.a)?.name ?? pair.a} &amp;{' '}
+                    {roster.get(pair.b)?.name ?? pair.b}{' '}
+                    <small>· {pair.sharedCounters.length} shared bad pairings</small>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {analysis.recommendedAdditions.length > 0 && (
+            <section className="pool-analysis-block" aria-labelledby="pool-additions-title">
+              <h3 id="pool-additions-title">Best additions</h3>
+              <div className="pool-additions">
+                {analysis.recommendedAdditions.map((pick) => {
+                  const champion = roster.get(pick.id);
+                  return (
+                    <button
+                      key={pick.id}
+                      type="button"
+                      className="pool-addition-chip"
+                      onClick={() => toggle(pick.id)}
+                      aria-label={`Add ${champion?.name ?? pick.id} to your pool`}
+                      title={`Reduces pool downside by ${pick.downsideRelief.toFixed(2)} pp across common lane matchups`}
+                    >
+                      <Portrait champion={champion} className="" />
+                      <span>
+                        {champion?.name ?? pick.id}
+                        <small className={tone(pick.downsideRelief)}>
+                          {pick.downsideRelief.toFixed(2)} pp less downside
+                        </small>
+                      </span>
+                      <span className="pool-addition-icon" aria-hidden="true">+</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+        </details>
+      )}
       <div id="pool-list" className="picker-list" ref={results}>
         {visible.length ? (
           visible.map((champion) => {
