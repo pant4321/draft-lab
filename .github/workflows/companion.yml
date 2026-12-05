@@ -36,6 +36,9 @@ jobs:
       - name: Install build tooling
         run: python -m pip install -r companion/requirements-build.txt
       - name: Test and build
+        env:
+          DRAFTEDGE_BUILD_HOST: ${{ vars.DRAFTEDGE_BUILD_HOST }}
+          DRAFTEDGE_CURRENT_GAME_HOST: ${{ vars.DRAFTEDGE_CURRENT_GAME_HOST }}
         run: python companion/build.py
       - name: Smoke test executable
         run: python companion/smoke.py build/companion-release/DraftLab/DraftLab.exe --gui

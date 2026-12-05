@@ -13,6 +13,7 @@ from companion.build_catalog import BuildCatalog, current_version, load_catalog
 from companion.build_recommendation import (
     EARLY, LANE, MIN_CHOICES, Cohort, Matchup, covered_matchups, direct_opponent, recommend,
 )
+from companion.provider_hosts import BUILD_HOST
 
 ROLES = {"top", "jungle", "middle", "bottom", "support"}
 TIERS = {"all", "emerald_plus"}
@@ -21,8 +22,6 @@ ITEM_SECTIONS = ("startSet", "item1", "item2")
 NO_BOOTS = "no-boots"
 NO_BOOTS_SOURCE_ID = "9999"
 BUILD_WINDOW = "30"
-API_HOST = "a3.lolalytics.com"
-API = f"https://{API_HOST}/mega/"
 MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 ABILITY_KEYS = str.maketrans("1234", "QWER")
 DRAFT_ITEM_SLOTS = {"item4": "item3", "item5": "item4", "item6": "item5"}
@@ -328,6 +327,8 @@ def collect_window(slug, champion_id, role, tier, period, opponent, draft, windo
 
 
 def get_build(slug, champion_id, role, tier, opponent=None, draft=()):
+    if not BUILD_HOST:
+        return None
     # Cache upstream stats per rank, opponent and window.
     period = int(time.monotonic() // 900)
     version = current_version(period)
@@ -358,15 +359,18 @@ def get_build(slug, champion_id, role, tier, opponent=None, draft=()):
 
 @lru_cache(maxsize=128)
 def fetch_build(slug, champion_id, role, tier, _cache_period, opponent=None, window=BUILD_WINDOW):
+    if not BUILD_HOST:
+        return None
     query = {"ep": "build-full", "p": "d", "v": "1", "patch": window,
              "tier": tier, "queue": "420", "region": "all", "c": slug, "lane": role}
     if opponent:
         query.update(vs=opponent[0], vslane=opponent[2])
-    request = Request(API + "?" + urlencode(query), headers={"Accept": "application/json", "User-Agent": "DraftEdge"})
+    url = f"https://{BUILD_HOST}/mega/?{urlencode(query)}"
+    request = Request(url, headers={"Accept": "application/json", "User-Agent": "DraftEdge"})
     try:
         with urlopen(request, timeout=8) as response:
             final_url = urlsplit(response.geturl())
-            if (final_url.scheme, final_url.netloc, final_url.path) != ("https", API_HOST, "/mega/"):
+            if (final_url.scheme, final_url.netloc, final_url.path) != ("https", BUILD_HOST, "/mega/"):
                 raise ValueError("Unexpected build response URL.")
             body = response.read(MAX_RESPONSE_BYTES + 1)
     except HTTPError as error:
